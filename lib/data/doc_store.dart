@@ -28,6 +28,11 @@ abstract interface class DocStore {
   /// Every record, by path.
   Future<Map<String, Fields>> readAll();
 
+  /// Stores many records at once, each instead of what was at its path. With
+  /// [removeOthers] every other record is deleted. In the cloud this needs a
+  /// connection, and waits until it is done.
+  Future<void> putAll(Map<String, Fields> docs, {bool removeOthers = false});
+
   /// Makes sure everything is safely stored. Changes are already stored as
   /// they are made, so this is a second line of defense.
   Future<void> save();
@@ -83,7 +88,7 @@ class MemoryDocStore implements LocalDocStore {
 
   @override
   Future<void> merge(String path, Fields fields) async {
-    docs[path] = _merged(docs[path] ?? const {}, fields);
+    docs[path] = mergeFields(docs[path] ?? const {}, fields);
     _changes.add(path);
     await persist();
   }
@@ -92,6 +97,22 @@ class MemoryDocStore implements LocalDocStore {
   Future<void> delete(String path) async {
     docs.removeWhere((key, _) => key == path || key.startsWith('$path/'));
     _changes.add(path);
+    await persist();
+  }
+
+  @override
+  Future<void> putAll(
+    Map<String, Fields> docs, {
+    bool removeOthers = false,
+  }) async {
+    final changed = {...docs.keys, if (removeOthers) ...this.docs.keys};
+    if (removeOthers) this.docs.clear();
+    this.docs.addAll(docs);
+    // One path stands for its whole collection.
+    ({
+      for (final path in changed)
+        path.substring(0, path.lastIndexOf('/')): path,
+    }).values.forEach(_changes.add);
     await persist();
   }
 
@@ -108,11 +129,12 @@ class MemoryDocStore implements LocalDocStore {
   Future<void> persist() async {}
 }
 
-Fields _merged(Fields old, Fields update) => {
+/// [old] with the fields of [update] over it, also inside maps.
+Fields mergeFields(Fields old, Fields update) => {
   ...old,
   for (final MapEntry(:key, :value) in update.entries)
     key: value is Map && old[key] is Map
-        ? _merged(
+        ? mergeFields(
             (old[key]! as Map).cast<String, Object?>(),
             value.cast<String, Object?>(),
           )

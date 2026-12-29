@@ -9,6 +9,7 @@ import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import 'export_files.dart';
+import 'import_panel.dart';
 
 /// Hands files, by name, to another app. Tests set their own.
 final shareFilesProvider = Provider<Future<void> Function(Map<String, String>)>(
@@ -93,6 +94,8 @@ class _ExportPanelState extends ConsumerState<ExportPanel> {
           ],
         ),
       ),
+      const SizedBox(height: 12),
+      const ImportPanel(),
     ],
   );
 }

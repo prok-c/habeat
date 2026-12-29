@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/export/export_panel.dart';
+import 'package:habeat/export/import_panel.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +44,7 @@ void main() {
   final today = DateTime(2027, 1, 4);
   late _FakeAlerts alerts;
   Map<String, String>? shared;
+  String? picked;
 
   Future<_CountingStore> open(
     WidgetTester tester, [
@@ -68,6 +71,7 @@ void main() {
           todayProvider.overrideWithValue(today),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),
+          pickFileProvider.overrideWithValue(() async => picked),
           shareFilesProvider.overrideWithValue((files) async => shared = files),
         ],
         child: const HabeatApp(),
@@ -351,6 +355,106 @@ void main() {
     expect(find.text('Sign in with Google'), findsOneWidget);
     expect(find.text('Delete account'), findsNothing);
     expect(await cloud.storeOf(FakeCloud.me).readAll(), isEmpty);
+  });
+
+  Future<void> import(WidgetTester tester, String file) async {
+    picked = file;
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Import'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> answer(WidgetTester tester, String text) async {
+    await tester.tap(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(text)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final backup = jsonEncode({
+    'logs/b': {'title': 'Sleep', 'year': 2027, 'position': 2},
+    'logs/b/days/2027-01-03': {'score': 7},
+  });
+
+  testWidgets('imported records are added, or replace the others', (
+    tester,
+  ) async {
+    final store = await open(tester, study);
+    await import(tester, backup);
+    expect(find.textContaining('2 records, from 3 January 2027'), findsOne);
+    await answer(tester, 'Cancel');
+    expect(store.docs, study);
+
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    await answer(tester, 'Add');
+    expect(store.docs.keys, ['logs/a', 'logs/b', 'logs/b/days/2027-01-03']);
+
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    await answer(tester, 'Replace');
+    expect(store.docs, contains('logs/a'));
+    await answer(tester, 'Replace everything');
+    expect(store.docs.keys, ['logs/b', 'logs/b/days/2027-01-03']);
+
+    picked = 'not records';
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("doesn't have Habeat records"), findsOne);
+  });
+
+  testWidgets('signed in, an import goes to the cloud', (tester) async {
+    final cloud = FakeCloud()..account = FakeCloud.me;
+    await cloud.storeOf(FakeCloud.me).upload(study);
+    final store = await open(tester, null, cloud);
+    await import(tester, backup);
+    await answer(tester, 'Replace');
+    await answer(tester, 'Replace everything');
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), jsonDecode(backup));
+    expect(store.docs, isEmpty);
+  });
+
+  testWidgets('test data stays apart from the real records', (tester) async {
+    final cloud = FakeCloud()..account = FakeCloud.me;
+    await cloud.storeOf(FakeCloud.me).upload(study);
+    final store = await open(tester, null, cloud);
+    await import(
+      tester,
+      File('test_data/streak-99-tick-today-for-100.json').readAsStringSync(),
+    );
+    await answer(tester, 'Try it');
+    expect(find.text('Test data'), findsOne);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('0 of 2'), findsOne);
+    expect(find.text('Study | 2027'), findsNothing);
+
+    // The hundredth day brings the stag.
+    await tester.ensureVisible(find.text('Gym'));
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    expect(find.text('The stag came to your camp!'), findsOne);
+
+    await tester.ensureVisible(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cloud save'), findsNothing);
+    picked = backup;
+    await tester.ensureVisible(find.text('Import'));
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Go back to your own records'), findsOne);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Back to mine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test data'), findsNothing);
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), study);
+    expect(store.docs, isEmpty);
   });
 
   testWidgets('a visitor can be sent away and called back', (tester) async {

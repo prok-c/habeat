@@ -57,6 +57,8 @@ You never lose XP, and days with nothing planned don't put your fire out.
   left, choose **Sign in with Google**, then do the same on the new phone.
 - **You can take them with you.** Tap the person icon, then **Export**, to get tables
   for any spreadsheet app and a file with everything.
+- **You can bring them back.** Tap **Import** on the same page and pick
+  `habeat-everything.json`. You choose whether to add it to what you have or replace it.
 - **You can delete them for good.** If you signed in, **Delete account** on the same page
   removes your account and everything saved online.
 - **They stay private from other people who use the app.** Nobody else can open them. They

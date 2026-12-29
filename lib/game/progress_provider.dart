@@ -6,15 +6,17 @@ import '../logs/log_repository.dart';
 import '../routine/routine_repository.dart';
 import 'progress.dart';
 
-/// Null until every record it depends on has loaded.
+/// Null until every record it depends on has loaded, also after a change to
+/// other records, so one person's streak never seems to grow into another's.
 final progressProvider = Provider<Progress?>((ref) {
-  final routines = ref.watch(routinesProvider).value;
-  final done = ref.watch(doneProvider).value;
-  final logs = ref.watch(logsProvider).value;
-  final deletedDays = ref.watch(deletedDaysProvider).value;
-  final sessions = ref.watch(focusSessionsProvider).value;
+  final routines = _loaded(ref.watch(routinesProvider));
+  final done = _loaded(ref.watch(doneProvider));
+  final logs = _loaded(ref.watch(logsProvider));
+  final deletedDays = _loaded(ref.watch(deletedDaysProvider));
+  final sessions = _loaded(ref.watch(focusSessionsProvider));
   final days = [
-    for (final log in logs ?? const []) ref.watch(daysProvider(log.id)).value,
+    for (final log in logs ?? const [])
+      _loaded(ref.watch(daysProvider(log.id))),
   ];
   if (routines == null ||
       done == null ||
@@ -36,3 +38,6 @@ final progressProvider = Provider<Progress?>((ref) {
     today: ref.watch(todayProvider),
   );
 });
+
+T? _loaded<T>(AsyncValue<T> records) =>
+    records.isLoading ? null : records.value;

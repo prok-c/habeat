@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'camp/camp_screen.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
+import 'data/trial.dart';
 import 'focus/focus_keeper.dart';
 import 'focus/focus_screen.dart';
 import 'game/progress.dart';
@@ -90,18 +91,46 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
       ),
     },
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _tab,
-      onDestinationSelected: (tab) {
-        ref.read(soundsProvider).play(SoundEffect.tap);
-        setState(() => _tab = tab);
-      },
-      destinations: const [
-        NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
-        NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
-        NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
-        NavigationDestination(icon: PixelIcon('focus'), label: 'Pomodoro'),
+    bottomNavigationBar: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (ref.watch(trialProvider) != null) const _TrialBar(),
+        NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (tab) {
+            ref.read(soundsProvider).play(SoundEffect.tap);
+            setState(() => _tab = tab);
+          },
+          destinations: const [
+            NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
+            NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
+            NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
+            NavigationDestination(icon: PixelIcon('focus'), label: 'Pomodoro'),
+          ],
+        ),
       ],
+    ),
+  );
+}
+
+/// Shows that this isn't the person's own camp, and the way back.
+class _TrialBar extends ConsumerWidget {
+  const _TrialBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ColoredBox(
+    color: AppColors.card,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: Row(
+        children: [
+          const Expanded(child: Text('Test data')),
+          TextButton(
+            onPressed: ref.read(trialProvider.notifier).stop,
+            child: const Text('Back to mine'),
+          ),
+        ],
+      ),
     ),
   );
 }
