@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/doc_store.dart';
@@ -29,6 +32,9 @@ abstract interface class Cloud {
   Future<void> upload(Account account, Map<String, Fields> docs);
 }
 
+/// How long signing in waits for the cloud, which itself would wait forever.
+const uploadWait = Duration(seconds: 20);
+
 /// Null in tests that don't need it.
 final cloudProvider = Provider<Cloud?>((ref) => null);
 
@@ -43,7 +49,24 @@ class AccountKeeper extends Notifier<Account?> {
   Cloud get _cloud => ref.read(cloudProvider)!;
 
   @override
-  Account? build() => ref.watch(cloudProvider)?.account;
+  Account? build() {
+    final account = ref.watch(cloudProvider)?.account;
+    if (account != null) unawaited(_finishMove(account));
+    return account;
+  }
+
+  /// If the app was closed while signing in, some records are still only here.
+  Future<void> _finishMove(Account account) async {
+    final local = ref.read(localStoreProvider);
+    if (local.docs.isEmpty) return;
+    try {
+      await _cloud.upload(account, {...local.docs});
+      if (ref.mounted && state?.uid == account.uid) await local.clear();
+    } on Object catch (error) {
+      // They stay on the phone, for the next time the app opens.
+      debugPrint('Moving records to the cloud failed: $error');
+    }
+  }
 
   /// False when the person backs out.
   Future<bool> signIn() async {
@@ -51,7 +74,7 @@ class AccountKeeper extends Notifier<Account?> {
     final account = await _cloud.signIn();
     if (account == null) return false;
     try {
-      await _cloud.upload(account, {...local.docs});
+      await _cloud.upload(account, {...local.docs}).timeout(uploadWait);
     } on Object {
       await _cloud.signOut();
       rethrow;

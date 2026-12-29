@@ -98,5 +98,22 @@ void main() {
       expect(cloud.account, isNull);
       expect(local.docs.keys, ['logs/a']);
     });
+
+    test('a move cut short finishes when the app opens again', () async {
+      cloud.account = FakeCloud.me;
+      final logs = container.read(docStoreProvider).watch('logs');
+      await pumpEventQueue();
+      expect(local.docs, isEmpty);
+      expect((await logs.first).map((doc) => doc.id), ['a']);
+    });
+
+    test('a move that still fails keeps the records on the phone', () async {
+      cloud
+        ..account = FakeCloud.me
+        ..offline = true;
+      container.read(docStoreProvider);
+      await pumpEventQueue();
+      expect(local.docs.keys, ['logs/a']);
+    });
   });
 }

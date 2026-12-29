@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../profile/profile_button.dart';
 import 'log_form.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
@@ -17,14 +18,10 @@ class LogsScreen extends ConsumerWidget {
     final logs = ref.watch(logsProvider).value ?? const <Log>[];
     final year = ref.watch(todayProvider).year;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        Text(
-          'Habeat',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.displayLarge,
-        ),
-        const SizedBox(height: 32),
+        const TabTitle('Logs'),
+        const SizedBox(height: 20),
         for (final log in logs)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

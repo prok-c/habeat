@@ -97,7 +97,7 @@ void main() {
     expect(store.docs.keys.where((k) => k.startsWith('activities/')).length, 1);
     expect(find.widgetWithText(InputChip, 'Gym'), findsNWidgets(2));
 
-    await tester.tap(find.text('Today'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('0 of 1'), findsOneWidget);
     await tester.tap(find.text('Gym'));
@@ -113,6 +113,27 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('color-5EAD42')));
     await tester.pumpAndSettle();
     expect(store.docs['logs/a/days/2027-01-04']?['color'], '5EAD42');
+  });
+
+  testWidgets('a day can be scored, and the score taken away', (tester) async {
+    final store = await open(tester, study);
+    await tester.ensureVisible(find.text('Study'));
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('score-8')));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']!['score'], 8);
+    expect(find.text('+5 XP'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('8/10'), findsOneWidget);
+
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('score-8')));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']!['score'], isNull);
+    expect(find.text('+5 XP'), findsNothing);
   });
 
   testWidgets('an unsaved note is kept on close and on changing day', (
@@ -247,10 +268,7 @@ void main() {
   ) async {
     final cloud = FakeCloud();
     final store = await open(tester, study, cloud);
-    await tester.tap(find.text('Camp'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Sign in with Google'), 100);
-    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
 
     cloud.offline = true;
@@ -259,28 +277,43 @@ void main() {
     expect(find.textContaining("Couldn't sign in"), findsOneWidget);
     expect(store.docs, isNotEmpty);
 
-    cloud.offline = false;
+    cloud
+      ..offline = false
+      ..silent = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+    expect(find.text('One moment...'), findsOneWidget);
+    await tester.pump(uploadWait);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no answer from the cloud'), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(store.docs, isNotEmpty);
+
+    cloud.silent = false;
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in with Google'));
     await tester.pumpAndSettle();
     expect(find.text('Saving to me@example.com'), findsOneWidget);
     expect(store.docs, isEmpty);
-    await tester.tap(find.text('Logs'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
     expect(find.text('Study | 2027'), findsOneWidget);
 
-    await tester.tap(find.text('Camp'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Sign out'), 100);
-    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Sign out').last);
     await tester.pumpAndSettle();
     expect(find.text('Sign in with Google'), findsOneWidget);
-    await tester.tap(find.text('Logs'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
     expect(find.text('Study | 2027'), findsNothing);
   });
@@ -337,12 +370,12 @@ void main() {
     expect(find.text('0 sessions'), findsNWidgets(2));
 
     // It counts from another screen too.
-    await tester.tap(find.text('Today').last);
+    await tester.tap(find.text('Routine'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(minutes: 2));
     await tester.pumpAndSettle();
     expect(find.text('4/100 XP'), findsOneWidget);
-    await tester.tap(find.text('Focus'));
+    await tester.tap(find.text('Pomodoro').last);
     await tester.pumpAndSettle();
     expect(find.text('Break. You earned 4 XP'), findsOneWidget);
     expect(find.text('1 session'), findsNWidgets(2));
@@ -356,7 +389,7 @@ void main() {
 
   testWidgets('giving up a session earns nothing', (tester) async {
     final store = await open(tester);
-    await tester.tap(find.text('Focus'));
+    await tester.tap(find.text('Pomodoro').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
@@ -400,15 +433,30 @@ void main() {
           '1': ['x'],
         },
       },
-    });
+    }, FakeCloud());
     tester.view.physicalSize = const Size(320, 568);
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final tab in ['Focus', 'Logs', 'Routine', 'Camp', 'Today']) {
+    for (final tab in ['Camp', 'Pomodoro', 'Logs', 'Routine']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in with Google'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Profile');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
     }
+    await tester.scrollUntilVisible(find.text('Weekly routine'), 100);
+    await tester.ensureVisible(find.text('Weekly routine'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly routine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monday'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Study'), 100);
     await tester.ensureVisible(find.text('Study'));
     await tester.pumpAndSettle();

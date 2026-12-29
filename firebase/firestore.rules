@@ -13,6 +13,10 @@ service cloud.firestore {
         return request.resource.data.keys().hasOnly(fields);
       }
 
+      function validScore(score) {
+        return score == null || (score is int && score >= 1 && score <= 10);
+      }
+
       match /logs/{log} {
         allow read, delete: if mine();
         allow create, update: if mine()
@@ -23,7 +27,9 @@ service cloud.firestore {
         match /days/{day} {
           allow read, delete: if mine();
           allow create, update: if mine()
-            && hasOnly(['color', 'note', 'tags', 'updatedAt'])
+            // Tags are no longer used, but older days still have them.
+            && hasOnly(['color', 'score', 'note', 'tags', 'updatedAt'])
+            && validScore(request.resource.data.get('score', null))
             // The app allows 255 characters, but one emoji can count as several.
             && request.resource.data.get('note', '').size() <= 2000
             && request.resource.data.get('tags', []).size() <= 10;

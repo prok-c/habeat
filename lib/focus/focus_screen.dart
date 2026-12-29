@@ -8,6 +8,7 @@ import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import 'focus_alerts.dart';
@@ -47,13 +48,9 @@ class FocusScreen extends ConsumerWidget {
     ];
     final current = run.value;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        Text(
-          'Focus',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
+        const TabTitle('Pomodoro'),
         const SizedBox(height: 16),
         if (current != null)
           _Running(current, activity: activities[current.activityId])

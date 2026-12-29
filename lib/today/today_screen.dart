@@ -11,18 +11,14 @@ import '../logs/day_editor.dart';
 import '../logs/log_form.dart';
 import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
+import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
+import '../routine/routine_screen.dart';
 
-/// Opens on today. The arrows reach earlier days, to fill in what was missed.
+/// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
 class TodayScreen extends ConsumerStatefulWidget {
-  const TodayScreen({
-    super.key,
-    required this.onEditRoutine,
-    required this.onFocus,
-  });
-
-  final VoidCallback onEditRoutine;
+  const TodayScreen({super.key, required this.onFocus});
 
   /// Opens the timer for an activity.
   final ValueChanged<String> onFocus;
@@ -113,13 +109,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     ? null
                     : '$finished of ${planned.length}',
               ),
-              if (planned.isEmpty)
-                Panel(
-                  onTap: widget.onEditRoutine,
+              if (planned.isEmpty && !routine.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 0, 4, 14),
                   child: Text(
-                    routine.isEmpty
-                        ? 'Set up your weekly routine'
-                        : 'Nothing planned for this day',
+                    'Nothing planned for this day',
+                    style: quietStyle,
                   ),
                 ),
               for (final activity in planned)
@@ -137,6 +132,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         .setDone(day, activity.id, value),
                   ),
                 ),
+              Panel(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RoutineScreen(),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        routine.isEmpty
+                            ? 'Set up your weekly routine'
+                            : 'Weekly routine',
+                      ),
+                    ),
+                    const PixelIcon('next'),
+                  ],
+                ),
+              ),
               const SectionTitle('Logs', trailing: '+$xpPerLoggedDay XP each'),
               for (final log in yearLogs)
                 Padding(
@@ -162,22 +177,21 @@ class _LevelBar extends StatelessWidget {
   final Progress progress;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Row(
-      spacing: 12,
-      children: [
-        Text(
-          'LV ${progress.level}',
-          style: Theme.of(context).textTheme.titleLarge!
-              .copyWith(color: AppColors.gold),
-        ),
-        Expanded(child: PixelBar(progress.xpInLevel / progress.xpForNextLevel)),
-        Text(
-          '${progress.xpInLevel}/${progress.xpForNextLevel} XP',
-          style: quietStyle.copyWith(color: AppColors.text),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => Row(
+    spacing: 10,
+    children: [
+      const ProfileButton(),
+      Text(
+        'LV ${progress.level}',
+        style: Theme.of(context).textTheme.titleLarge!
+            .copyWith(color: AppColors.gold),
+      ),
+      Expanded(child: PixelBar(progress.xpInLevel / progress.xpForNextLevel)),
+      Text(
+        '${progress.xpInLevel}/${progress.xpForNextLevel} XP',
+        style: quietStyle.copyWith(color: AppColors.text),
+      ),
+    ],
   );
 }
 
@@ -325,7 +339,12 @@ class _LogTile extends ConsumerWidget {
           ),
           const SizedBox(width: 14),
           Expanded(child: Text(log.title)),
-          if (entry.hasText)
+          if (entry.score case final score?)
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Text('$score/$maxScore', style: quietStyle),
+            ),
+          if (entry.note.isNotEmpty)
             Semantics(
               label: 'Has a note',
               child: const PixelIcon('note', color: AppColors.quietText),

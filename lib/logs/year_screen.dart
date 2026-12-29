@@ -181,7 +181,8 @@ class _DaySquare extends StatelessWidget {
       label: [
         longDate(day),
         if (color != null) colorName(color) else 'no color',
-        if (entry.hasText) 'has a note',
+        if (entry.score case final score?) 'score $score of $maxScore',
+        if (entry.note.isNotEmpty) 'has a note',
       ].join(', '),
       child: GestureDetector(
         key: ValueKey('day-${dateKey(day)}'),
@@ -204,7 +205,7 @@ class _DaySquare extends StatelessWidget {
                 ? Border.all(color: AppColors.outline)
                 : null,
           ),
-          child: entry.hasText
+          child: entry.note.isNotEmpty
               ? Container(
                   width: 6,
                   height: 6,
