@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/account/account.dart';
 import 'package:habeat/analytics/analytics.dart';
 import 'package:habeat/analytics/analytics_screen.dart';
+import 'package:habeat/analytics/chart_card.dart';
 import 'package:habeat/analytics/charts.dart';
+import 'package:habeat/analytics/recap_screen.dart';
 import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/theme.dart';
 import 'package:habeat/core/today.dart';
@@ -153,6 +157,65 @@ void main() {
     expect(extremes([null, 5, 7, 2], 1), (highest: 2, lowest: 3));
   });
 
+  test('a quest is linked to scores after ten days done and ten skipped', () {
+    final start = DateTime(2027, 1, 4);
+    QuestDay day(int i, {bool isOver = true}) => QuestDay(
+      addDays(start, i),
+      const ['gym', 'read'],
+      {if (i.isEven) 'gym', if (i < 3) 'read'},
+      isOver: isOver,
+    );
+    final series = ScoreSeries(
+      'Mood',
+      {2027},
+      {
+        for (var i = 0; i < 20; i++)
+          dateKey(addDays(start, i)): i.isEven ? 8 : 5,
+      },
+    );
+    final links = questLinks([for (var i = 0; i < 20; i++) day(i)], series);
+    expect(links.map((link) => link.id), ['gym', 'read']);
+    expect(links.first.isReady, isTrue);
+    expect(links.first.difference, 3);
+    expect(links.last.isReady, isFalse);
+    // The last day isn't over, so what is open wasn't skipped.
+    final running = questLinks([
+      for (var i = 0; i < 20; i++) day(i, isOver: i < 19),
+    ], series);
+    expect(running.every((link) => !link.isReady), isTrue);
+
+    final groups = scoresByQuestsDone([
+      for (var i = 0; i < 6; i++) day(i),
+    ], series);
+    expect(groups.all, [8, 8]);
+    expect(groups.some, [5, 8]);
+    expect(groups.none, [5, 5]);
+  });
+
+  test('a recap finds the longest fire and the best day', () {
+    QuestDay day(int date, List<String> planned, Set<String> done) =>
+        QuestDay(DateTime(2027, 1, date), planned, done);
+    final days = [
+      day(1, ['a', 'b'], {'a'}),
+      day(2, [], {}),
+      day(3, ['a'], {'a'}),
+      day(4, ['a', 'b', 'c'], {'a'}),
+      day(5, ['a'], {'a'}),
+    ];
+    expect(days.map(isLit), [true, null, true, false, true]);
+    expect(longestFire(days), 2);
+    ScoreSeries scores(Map<String, int> scores) =>
+        ScoreSeries('Mood', {2027}, scores);
+    expect(bestDay(days, scores({})), isNull);
+    expect(
+      bestDay(
+        days,
+        scores({'2027-01-01': 9, '2027-01-02': 9, '2027-01-05': 8}),
+      )!.date.day,
+      1,
+    );
+  });
+
   test('changes say which way, and by how much', () {
     String points(num value) => '${value.round()} points';
     expect(change(76, 69, 'June', points), 'Up 7 points on June');
@@ -168,6 +231,8 @@ void main() {
   group('pages', () {
     final today = DateTime(2027, 7, 21);
 
+    (String, Uint8List)? shared;
+
     Future<void> open(WidgetTester tester, Map<String, Fields> docs) async {
       tester.view
         ..physicalSize = const Size(393, 4000)
@@ -179,6 +244,9 @@ void main() {
             localStoreProvider.overrideWithValue(MemoryDocStore(docs)),
             cloudProvider.overrideWithValue(null),
             todayProvider.overrideWithValue(today),
+            sharePictureProvider.overrideWithValue(
+              (name, png) async => shared = (name, png),
+            ),
           ],
           child: MaterialApp(
             theme: buildTheme(),
@@ -229,6 +297,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Mood swings'), findsOneWidget);
       expect(find.textContaining('Not enough data yet'), findsNWidgets(4));
+      await tester.tap(find.text('Whole year in pixels'));
+      await tester.pumpAndSettle();
+      expect(find.text('2027 in pixels'), findsOneWidget);
+      expect(find.textContaining('Not enough data yet'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('What goes with Mood'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Not enough data yet'), findsNWidgets(2));
+      expect(find.text('Gym: 0 done, 0 skipped'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -265,6 +343,48 @@ void main() {
       expect(find.textContaining('21 Jul: '), findsNothing);
     });
 
+    testWidgets('a day of the year in pixels can be tapped', (tester) async {
+      await open(tester, sampleRecords(today));
+      await tester.tap(find.text('Mood'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Whole year in pixels'));
+      await tester.pumpAndSettle();
+      final grid = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(ChartCard),
+              matching: find.byType(GestureDetector),
+            )
+            .last,
+      );
+      // The first day of December, still to come.
+      await tester.tapAt(grid.topRight + const Offset(-5, 32));
+      await tester.pumpAndSettle();
+      expect(find.text('1 December 2027: no score'), findsOneWidget);
+      // There is no 31 November.
+      await tester.tapAt(grid.bottomRight + const Offset(-40, -5));
+      await tester.pumpAndSettle();
+      expect(find.text('1 December 2027: no score'), findsOneWidget);
+    });
+
+    testWidgets('a finished month can be shared as a picture', (tester) async {
+      await open(tester, sampleRecords(today));
+      await tester.tap(find.text('June recap'));
+      await tester.pumpAndSettle();
+      expect(find.text('June 2027 at camp'), findsOneWidget);
+      expect(find.textContaining('of 30 nights'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Share as a picture'));
+        for (var i = 0; i < 100 && shared == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(shared!.$1, 'habeat-2027-06.png');
+      expect(shared!.$2.sublist(1, 4), 'PNG'.codeUnits);
+      expect(find.text('Share as a picture'), findsOneWidget);
+    });
+
     testWidgets('they fit a small phone with large text', (tester) async {
       await open(tester, sampleRecords(today));
       tester.view.physicalSize = const Size(320, 5000);
@@ -282,6 +402,18 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
+      for (final page in ['What lifts your mood', 'June recap']) {
+        await tester.tap(find.text(page));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: page);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Mood'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Whole year in pixels'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 }

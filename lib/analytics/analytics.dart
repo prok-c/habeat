@@ -294,6 +294,100 @@ class Swing {
       : (highest: highest, lowest: lowest);
 }
 
+/// How a score compares between the days a quest was done and the days it was
+/// planned but skipped.
+class QuestLink {
+  const QuestLink(this.id, this.done, this.skipped);
+
+  /// Fewer days than this on either side say too little.
+  static const daysNeeded = 10;
+
+  final String id;
+  final List<int> done;
+  final List<int> skipped;
+
+  bool get isReady => done.length >= daysNeeded && skipped.length >= daysNeeded;
+
+  double get difference => average(done)! - average(skipped)!;
+}
+
+/// Every planned quest, those that go with higher scores first and those still
+/// lacking days last.
+List<QuestLink> questLinks(List<QuestDay> days, ScoreSeries series) {
+  final done = <String, List<int>>{};
+  final skipped = <String, List<int>>{};
+  for (final day in days) {
+    for (final id in day.planned.toSet()) {
+      done[id] ??= [];
+      skipped[id] ??= [];
+      final score = series.on(day.date);
+      if (score == null) continue;
+      if (day.done.contains(id)) {
+        done[id]!.add(score);
+      } else if (day.isOver) {
+        skipped[id]!.add(score);
+      }
+    }
+  }
+  final links = [
+    for (final id in done.keys) QuestLink(id, done[id]!, skipped[id]!),
+  ];
+  return [
+    ...links.where((link) => link.isReady).toList()
+      ..sort((a, b) => b.difference.compareTo(a.difference)),
+    ...links.where((link) => !link.isReady),
+  ];
+}
+
+/// The scores of days with none, some and all of the planned quests done.
+({List<int> none, List<int> some, List<int> all}) scoresByQuestsDone(
+  List<QuestDay> days,
+  ScoreSeries series,
+) {
+  final found = (none: <int>[], some: <int>[], all: <int>[]);
+  for (final day in days) {
+    final score = series.on(day.date);
+    if (score == null || day.planned.isEmpty) continue;
+    if (day.done.length == day.planned.toSet().length) {
+      found.all.add(score);
+    } else if (day.isOver) {
+      (day.done.isEmpty ? found.none : found.some).add(score);
+    }
+  }
+  return found;
+}
+
+/// Whether the fire was fed on a night. Null when nothing was planned.
+bool? isLit(QuestDay day) =>
+    day.planned.isEmpty ? null : day.done.length * 2 >= day.planned.length;
+
+/// The most lit nights in a row. Nights with nothing planned don't break it.
+int longestFire(Iterable<QuestDay> days) {
+  var run = 0;
+  var longest = 0;
+  for (final lit in days.map(isLit).nonNulls) {
+    run = lit ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+  return longest;
+}
+
+/// The day with the highest score. The one with more quests done wins a tie,
+/// and then the later one.
+QuestDay? bestDay(Iterable<QuestDay> days, ScoreSeries series) {
+  QuestDay? best;
+  for (final day in days) {
+    final score = series.on(day.date);
+    if (score == null) continue;
+    final record = best == null ? 0 : series.on(best.date)!;
+    if (score > record ||
+        score == record && day.done.length >= best!.done.length) {
+      best = day;
+    }
+  }
+  return best;
+}
+
 int focusMinutes(Iterable<FocusSession> sessions, Span span) => sessions
     .where((session) => span.contains(DateTime.parse(session.date)))
     .fold(0, (sum, session) => sum + session.minutes);

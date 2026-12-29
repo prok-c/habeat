@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/dates.dart';
 import '../core/today.dart';
 import '../focus/focus_models.dart';
 import '../focus/focus_repository.dart';
+import '../game/progress.dart';
 import '../logs/log_repository.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
@@ -17,6 +19,7 @@ class Records {
     required this.activities,
     required this.series,
     required this.sessions,
+    required this.loggedDays,
   });
 
   final DateTime today;
@@ -25,6 +28,25 @@ class Records {
   final Map<String, Activity> activities;
   final List<ScoreSeries> series;
   final List<FocusSession> sessions;
+
+  /// How many logs have something on a day, by date key.
+  final Map<String, int> loggedDays;
+
+  /// This year's Mood log and those before it.
+  ScoreSeries get mood =>
+      series.firstWhere((series) => series.title.toLowerCase() == 'mood');
+
+  /// The XP earned on the days in [span], by the rules of the game.
+  int xp(Span span) {
+    var xp = sessions
+        .where((session) => span.contains(DateTime.parse(session.date)))
+        .fold(0, (sum, session) => sum + session.xp);
+    for (final key in span.days.map(dateKey)) {
+      xp += (done[key]?.length ?? 0) * xpPerActivity;
+      xp += (loggedDays[key] ?? 0) * xpPerLoggedDay;
+    }
+    return xp;
+  }
 
   List<QuestDay> quests(Span span) =>
       questDays(routines: routines, done: done, span: span, today: today);
@@ -67,6 +89,14 @@ final recordsProvider = Provider<Records?>((ref) {
       days.containsValue(null)) {
     return null;
   }
+  final loggedDays = <String, int>{};
+  for (final entries in days.values) {
+    for (final MapEntry(:key, :value) in entries!.entries) {
+      if (!value.isEmpty) {
+        loggedDays.update(key, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+  }
   return Records(
     today: ref.watch(todayProvider),
     routines: routines,
@@ -76,5 +106,6 @@ final recordsProvider = Provider<Records?>((ref) {
       for (final MapEntry(:key, :value) in days.entries) key: value!,
     }),
     sessions: sessions,
+    loggedDays: loggedDays,
   );
 });

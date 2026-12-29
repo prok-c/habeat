@@ -8,7 +8,9 @@ import 'analytics.dart';
 import 'analytics_provider.dart';
 import 'chart_card.dart';
 import 'charts.dart';
+import 'links_screen.dart';
 import 'quest_analytics_screen.dart';
+import 'recap_screen.dart';
 import 'score_analytics_screen.dart';
 
 /// Each log keeps its color on every page.
@@ -54,24 +56,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             _picked = null;
           }),
         ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Earlier',
-              onPressed: period.start.isAfter(first)
-                  ? () => setState(() => _picked = period.previous)
-                  : null,
-              icon: const PixelIcon('next', flipped: true),
-            ),
-            Expanded(child: Text(period.name, textAlign: TextAlign.center)),
-            IconButton(
-              tooltip: 'Later',
-              onPressed: period.isRunning(today)
-                  ? null
-                  : () => setState(() => _picked = period.next),
-              icon: const PixelIcon('next'),
-            ),
-          ],
+        PeriodStepper(
+          name: period.name,
+          onEarlier: period.start.isAfter(first)
+              ? () => setState(() => _picked = period.previous)
+              : null,
+          onLater: period.isRunning(today)
+              ? null
+              : () => setState(() => _picked = period.next),
         ),
         ..._quests(records, period),
         for (final (index, series) in records.series.indexed)
@@ -79,7 +71,31 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               series.years.contains(period.end.year))
             _scores(records, period, series, seriesColor(index)),
         _focus(records, period),
+        PageLink(
+          'What lifts your mood',
+          page: LinksScreen(title: records.mood.title),
+        ),
+        _recap(records, period),
       ],
+    );
+  }
+
+  /// Of the month on screen once it is over, or else of the last one.
+  Widget _recap(Records records, Period period) {
+    final today = records.today;
+    final month = period.kind == PeriodKind.month && !period.isRunning(today)
+        ? period
+        : Period(PeriodKind.month, today).previous;
+    final first = records.first;
+    if (first == null || month.end.isBefore(first)) {
+      return const ChartCard.notEnough(
+        title: 'Monthly recap',
+        needs: 'The first one comes when this month is over.',
+      );
+    }
+    return PageLink(
+      '${monthNames[month.start.month - 1]} recap',
+      page: RecapScreen(month: month),
     );
   }
 
