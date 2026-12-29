@@ -21,6 +21,7 @@ flutter run
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
 | `lib/profile` | The profile page, with the account and settings. Later pages such as analytics open from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
+| `lib/export` | Turning the records into files to share |
 | `lib/core` | Dates, theme and the pixel-art widgets |
 | `firebase` | The database rules and their tests |
 | `assets` | Sprites, and the Jersey 10 font with its license |
@@ -36,6 +37,10 @@ file is ever damaged.
 
 Signing in moves the records to Firestore, under that person's own user ID.
 Firestore keeps its own copy on the phone, so the app still works offline.
+
+Deleting an account first deletes the records, collection by collection, and then the
+account. A new collection has to be added to the list in `firestore_doc_store.dart`, or
+it is left out of deleting and exporting.
 
 `firebase/firestore.rules` is what keeps people out of each other's records.
 Publish it in the Firebase console after changing it. To test it, with Node and

@@ -6,6 +6,7 @@ import 'package:habeat/account/account.dart';
 import 'package:habeat/app.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/export/export_panel.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,7 @@ void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
   late _FakeAlerts alerts;
+  Map<String, String>? shared;
 
   Future<_CountingStore> open(
     WidgetTester tester, [
@@ -65,6 +67,7 @@ void main() {
           todayProvider.overrideWithValue(today),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),
+          shareFilesProvider.overrideWithValue((files) async => shared = files),
         ],
         child: const HabeatApp(),
       ),
@@ -316,6 +319,34 @@ void main() {
     await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
     expect(find.text('Study | 2027'), findsNothing);
+  });
+
+  testWidgets('records can be exported and the account deleted', (
+    tester,
+  ) async {
+    final cloud = FakeCloud()..account = FakeCloud.me;
+    await cloud.storeOf(FakeCloud.me).upload(study);
+    await open(tester, null, cloud);
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+    expect(shared!['habeat-everything.json'], contains('Study'));
+
+    Future<void> delete(String answer) async {
+      await tester.tap(find.text('Delete account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+    }
+
+    await delete('Cancel');
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), study);
+    await delete('Delete forever');
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(find.text('Delete account'), findsNothing);
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), isEmpty);
   });
 
   testWidgets('a session started from a quest counts and earns XP', (

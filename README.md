@@ -51,6 +51,10 @@ You never lose XP, and days with nothing planned don't put your fire out.
 - **It works offline.** You don't need an account to use the app.
 - **You can keep them when you change phones.** Tap the person icon in the top
   left, choose **Sign in with Google**, then do the same on the new phone.
+- **You can take them with you.** Tap the person icon, then **Export**, to get tables
+  for any spreadsheet app and a file with everything.
+- **You can delete them for good.** If you signed in, **Delete account** on the same page
+  removes your account and everything saved online.
 - **They stay private from other people who use the app.** Nobody else can open them. They
   aren't end-to-end encrypted, so whoever runs Habeat's database could technically read
   records that are saved online.

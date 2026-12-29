@@ -52,9 +52,85 @@ void main() {
       expect(await store.watch('logs').first, hasLength(950));
     });
 
+    // One of each kind of record, as in firebase/rules.test.js.
+    final everything = <String, Fields>{
+      'logs/a': {'title': 'a'},
+      'logs/a/days/2027-01-04': {'color': '5EAD42'},
+      'activities/gym': {'name': 'Gym'},
+      'routines/2027-01-04': {'days': <String, Object?>{}},
+      'routineDays/2027-01-04': {
+        'done': {'gym': true},
+      },
+      'focusDays/2027-01-04': {'sessions': <String, Object?>{}},
+      'profile/score': {'deletedDays': 2},
+      'timer/current': {'startedAt': 1},
+    };
+
+    test('reads back every kind of record', () async {
+      await store.upload(everything);
+      expect(await store.readAll(), everything);
+    });
+
+    test("deletes one person's records and nobody else's", () async {
+      final other = FirestoreDocStore(db, 'you');
+      await store.upload(everything);
+      await store.upload({
+        for (var i = 0; i < 950; i++) 'logs/a/days/$i': {'color': '5EAD42'},
+      });
+      await other.upload(everything);
+      await store.deleteAll();
+      expect(await store.readAll(), isEmpty);
+      expect(await store.watch('logs/a/days').first, isEmpty);
+      expect(await other.readAll(), everything);
+    });
+
     test('people have separate records', () async {
       await store.merge('logs/a', {'title': 'a'});
       expect(await FirestoreDocStore(db, 'you').watch('logs').first, isEmpty);
+    });
+  });
+
+  group('deleting the account', () {
+    late FakeCloud cloud;
+    late ProviderContainer container;
+    setUp(() async {
+      cloud = FakeCloud()..account = FakeCloud.me;
+      await cloud.storeOf(FakeCloud.me).merge('logs/a', {'title': 'Mine'});
+      container = ProviderContainer(
+        overrides: [
+          cloudProvider.overrideWithValue(cloud),
+          localStoreProvider.overrideWithValue(MemoryDocStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(accountProvider);
+    });
+
+    Future<Map<String, Fields>> inCloud() =>
+        cloud.storeOf(FakeCloud.me).readAll();
+
+    test('deletes the records and signs out', () async {
+      final keeper = container.read(accountProvider.notifier);
+      expect(await keeper.deleteAccount(), isTrue);
+      expect(container.read(accountProvider), isNull);
+      expect(cloud.account, isNull);
+      expect(await inCloud(), isEmpty);
+    });
+
+    test('backing out at the Google prompt deletes nothing', () async {
+      cloud.confirms = false;
+      final keeper = container.read(accountProvider.notifier);
+      expect(await keeper.deleteAccount(), isFalse);
+      expect(container.read(accountProvider), FakeCloud.me);
+      expect(await inCloud(), hasLength(1));
+    });
+
+    test('a failure keeps the person signed in, to try again', () async {
+      cloud.offline = true;
+      final keeper = container.read(accountProvider.notifier);
+      await expectLater(keeper.deleteAccount(), throwsException);
+      expect(container.read(accountProvider), FakeCloud.me);
+      expect(await inCloud(), hasLength(1));
     });
   });
 

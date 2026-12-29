@@ -27,6 +27,8 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
     } on Exception catch (error) {
       debugPrint('$failed $error');
       final reason = switch (error) {
+        FirebaseException(code: 'user-mismatch') =>
+          ' (that was a different Google account)',
         FirebaseException(:final code) => ' ($code)',
         TimeoutException() => ' (no answer from the cloud)',
         _ => '',
@@ -69,6 +71,42 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
     }
   }
 
+  Future<void> _deleteAccount() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'This deletes your account and all your logs, routines, streaks and '
+          "XP, online and on this phone. It can't be undone. To keep a copy, "
+          'export your records first.\n\n'
+          "Google will ask you to confirm it's you.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete forever'),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false)) return;
+    if (await ref.read(accountProvider.notifier).deleteAccount()) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Your account and its records are deleted.'),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(cloudProvider) == null) return const SizedBox.shrink();
@@ -101,6 +139,14 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
                 : 'Sign out',
           ),
         ),
+        if (account != null && !_busy)
+          TextButton(
+            onPressed: () => _run(
+              _deleteAccount,
+              "Couldn't finish deleting your account. Please try again.",
+            ),
+            child: const Text('Delete account'),
+          ),
       ],
     );
   }

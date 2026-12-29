@@ -23,6 +23,20 @@ class FakeCloud implements Cloud {
   @override
   Future<void> signOut() async => account = null;
 
+  /// Whether the person goes through with the Google prompt.
+  var confirms = true;
+
+  @override
+  Future<bool> confirmIdentity() async => confirms;
+
+  @override
+  Future<void> deleteAccount() async {
+    if (silent) await Completer<void>().future;
+    if (offline) throw Exception('No connection');
+    await storeOf(account!).deleteAll();
+    account = null;
+  }
+
   @override
   Future<bool> isSynced() async => true;
 

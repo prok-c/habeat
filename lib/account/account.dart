@@ -23,6 +23,13 @@ abstract interface class Cloud {
   /// Also removes the records from this phone. They stay in the cloud.
   Future<void> signOut();
 
+  /// Asks for the Google account again, as deleting an account needs. False
+  /// when the person backs out.
+  Future<bool> confirmIdentity();
+
+  /// Deletes the signed-in account and its records, in the cloud and here.
+  Future<void> deleteAccount();
+
   /// Whether every change has reached the cloud.
   Future<bool> isSynced();
 
@@ -34,6 +41,9 @@ abstract interface class Cloud {
 
 /// How long signing in waits for the cloud, which itself would wait forever.
 const uploadWait = Duration(seconds: 20);
+
+/// How long deleting an account waits. It has more to do.
+const deleteWait = Duration(minutes: 1);
 
 /// Null in tests that don't need it.
 final cloudProvider = Provider<Cloud?>((ref) => null);
@@ -94,6 +104,22 @@ class AccountKeeper extends Notifier<Account?> {
       state = account;
       rethrow;
     }
+  }
+
+  /// False when the person backs out. After a failure the account is still
+  /// there, though some records may be gone, and trying again finishes it.
+  Future<bool> deleteAccount() async {
+    if (!await _cloud.confirmIdentity()) return false;
+    // Off the account first, so nothing writes to it while it is deleted.
+    final account = state;
+    state = null;
+    try {
+      await _cloud.deleteAccount().timeout(deleteWait);
+    } on Object {
+      state = account;
+      rethrow;
+    }
+    return true;
   }
 }
 
