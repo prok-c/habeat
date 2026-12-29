@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../account/cloud_panel.dart';
+import '../analytics/analytics_screen.dart';
 import '../core/pixel.dart';
 import '../export/export_panel.dart';
 
@@ -15,6 +16,18 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
+          Panel(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const AnalyticsScreen()),
+            ),
+            child: const Row(
+              children: [
+                Expanded(child: Text('Analytics')),
+                PixelIcon('next'),
+              ],
+            ),
+          ),
           const CloudPanel(),
           const ExportPanel(),
           const SectionTitle('About'),

@@ -18,8 +18,9 @@ flutter run
 | --- | --- |
 | `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
 | `lib/game` | The rules for score and streaks |
+| `lib/analytics` | The graphs, opened from the profile page. `analytics.dart` holds the sums, `charts.dart` the drawing |
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
-| `lib/profile` | The profile page, with the account and settings. Later pages such as analytics open from here |
+| `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
 | `lib/export` | Turning the records into files to share |
 | `lib/core` | Dates, theme and the pixel-art widgets |

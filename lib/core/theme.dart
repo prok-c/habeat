@@ -11,6 +11,9 @@ abstract final class AppColors {
   static const quietText = Color(0xFFC3B4DB);
   static const gold = Color(0xFFFFD35C);
   static const green = Color(0xFF7FD05A);
+  static const sky = Color(0xFF5CB8FF);
+  static const ember = Color(0xFFFF8A2B);
+  static const pink = Color(0xFFF58AC8);
   static const danger = Color(0xFFFF7A6E);
 }
 
