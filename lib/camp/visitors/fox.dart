@@ -1,4 +1,5 @@
 import '../../core/pixel_art.dart';
+import '../../sound/sound_effects.dart';
 import 'spot.dart';
 import 'visitor.dart';
 
@@ -18,6 +19,9 @@ class Fox extends Visitor {
       : tick % 48 >= 40 && tick % 4 < 2
       ? _wagging
       : _sitting;
+
+  @override
+  SoundEffect get sound => SoundEffect.fox;
 
   @override
   List<PixelArt> get moving => _running;

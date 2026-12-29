@@ -11,6 +11,8 @@ import 'account/firebase_cloud.dart';
 import 'app.dart';
 import 'data/file_doc_store.dart';
 import 'focus/focus_alerts.dart';
+import 'sound/sound_player.dart';
+import 'sound/sound_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +23,7 @@ Future<void> main() async {
   });
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
+  final sound = await SoundFile.open(File('${folder.path}/sound.json'));
   final cloud = await FirebaseCloud.start();
   runApp(
     ProviderScope(
@@ -28,6 +31,8 @@ Future<void> main() async {
         localStoreProvider.overrideWithValue(store),
         cloudProvider.overrideWithValue(cloud),
         focusAlertsProvider.overrideWithValue(NotificationAlerts()),
+        soundFileProvider.overrideWithValue(sound),
+        soundPlayerProvider.overrideWithValue(PhoneSoundPlayer()),
       ],
       child: const HabeatApp(),
     ),

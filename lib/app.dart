@@ -11,6 +11,8 @@ import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'logs/logs_screen.dart';
 import 'saves/save_sign.dart';
+import 'sound/music_keeper.dart';
+import 'sound/sound_effects.dart';
 import 'today/today_screen.dart';
 
 class HabeatApp extends StatelessWidget {
@@ -45,6 +47,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void initState() {
     super.initState();
     ref.listenManual(focusKeeperProvider, (_, _) {});
+    ref.listenManual(musicKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });
@@ -55,11 +58,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         .toSet()
         .difference(before.arrivedVisitors.toSet())
         .firstOrNull;
-    final message = arrived != null
-        ? 'The $arrived came to your camp!'
+    final (sound, message) = arrived != null
+        ? (SoundEffect.visitor, 'The $arrived came to your camp!')
         : now.level > before.level
-        ? 'Level ${now.level}!'
-        : null;
+        ? (SoundEffect.levelUp, 'Level ${now.level}!')
+        : now.fire.current > before.fire.current
+        ? (SoundEffect.fire, null)
+        : (null, null);
+    if (sound != null) ref.read(soundsProvider).play(sound);
     if (message == null) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -86,7 +92,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     },
     bottomNavigationBar: NavigationBar(
       selectedIndex: _tab,
-      onDestinationSelected: (tab) => setState(() => _tab = tab),
+      onDestinationSelected: (tab) {
+        ref.read(soundsProvider).play(SoundEffect.tap);
+        setState(() => _tab = tab);
+      },
       destinations: const [
         NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
         NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../../core/pixel_art.dart';
+import '../../sound/sound_effects.dart';
 import '../scene/scene_layer.dart';
 import 'spot.dart';
 
@@ -24,6 +25,9 @@ abstract class Visitor {
 
   /// How it looks in its spot: 16 by 16.
   PixelArt resting(int tick, {required bool isDark});
+
+  /// What it says when it is tapped.
+  SoundEffect get sound;
 
   /// Its two steps when it runs or flies.
   List<PixelArt> get moving;

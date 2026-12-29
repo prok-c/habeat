@@ -1,4 +1,5 @@
 import '../../core/pixel_art.dart';
+import '../../sound/sound_effects.dart';
 import 'spot.dart';
 import 'visitor.dart';
 
@@ -19,6 +20,9 @@ class Owl extends Visitor {
   @override
   PixelArt resting(int tick, {required bool isDark}) =>
       isDark && tick % 41 < 40 ? _awake : _asleep;
+
+  @override
+  SoundEffect get sound => SoundEffect.owl;
 
   @override
   List<PixelArt> get moving => _flying;

@@ -11,6 +11,7 @@ import '../core/today.dart';
 import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
+import '../sound/sound_effects.dart';
 import 'focus_alerts.dart';
 import 'focus_models.dart';
 import 'focus_repository.dart';
@@ -286,6 +287,7 @@ class _Setup extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final alerts = ref.read(focusAlertsProvider);
     final repository = ref.read(focusRepositoryProvider);
+    final sounds = ref.read(soundsProvider);
     var allowed = false;
     try {
       allowed = await alerts.allow();
@@ -293,6 +295,7 @@ class _Setup extends ConsumerWidget {
       debugPrint('Asking for notifications failed: $error');
     }
     await repository.start(lengths, activityId);
+    sounds.play(SoundEffect.focusStart);
     if (!allowed) {
       messenger
         ..clearSnackBars()

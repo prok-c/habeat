@@ -22,16 +22,18 @@ flutter run
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
+| `lib/sound` | Sound effects, music and their volumes |
 | `lib/export` | Turning the records into files to share |
 | `lib/core` | Dates, theme and the pixel-art widgets |
 | `firebase` | The database rules and their tests |
-| `assets` | Sprites, and the Jersey 10 font with its license |
+| `assets` | Sprites, sounds, music, and the Jersey 10 font with its license |
+| `tool/sounds` | The script that makes every sound and song |
 
 The campsite in `lib/camp` is made of parts. `scene` has the layers, such as the sky
 and the fire, each drawing itself from the time of day and a step counter. `visitors` has
 one file for each animal, with its drawings and the spots it likes. To add one, write
 its file, list it in `all_visitors.dart` and give it a number of days in
-`lib/game/progress.dart`.
+`lib/game/progress.dart`. It also needs a sound.
 
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.
@@ -52,6 +54,18 @@ it is left out of deleting and exporting.
 `firebase/firestore.rules` is what keeps people out of each other's records.
 Publish it in the Firebase console after changing it. To test it, with Node and
 Java 25, run `npm ci` and `npm test` in `firebase`.
+
+## Sounds
+
+`tool/sounds/make_sounds.py` works out every sound, song and timer alert from plain
+waves and noise. Nothing is sampled or copied, so they fall under this repository's own
+license. After changing it, run it again and commit the files it writes.
+
+To add an effect, write it there and name it in `lib/sound/sound_effects.dart`.
+
+Sound settings stay on the phone and aren't synced. The timer's alerts are played by
+Android, from `android/app/src/main/res/raw`. Android keeps the first sound it gets for
+an alert, so a new one needs a new channel id in `lib/focus/focus_alerts.dart`.
 
 ## Builds
 

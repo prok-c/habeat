@@ -16,6 +16,7 @@ import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
+import '../sound/sound_effects.dart';
 
 /// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
 class TodayScreen extends ConsumerStatefulWidget {
@@ -128,9 +129,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     onFocus: _daysAgo == 0
                         ? () => widget.onFocus(activity.id)
                         : null,
-                    onChanged: (value) => ref
-                        .read(routineRepositoryProvider)
-                        .setDone(day, activity.id, value),
+                    onChanged: (value) {
+                      ref
+                          .read(soundsProvider)
+                          .play(value ? SoundEffect.tick : SoundEffect.untick);
+                      ref
+                          .read(routineRepositoryProvider)
+                          .setDone(day, activity.id, value);
+                    },
                   ),
                 ),
               Panel(

@@ -10,6 +10,7 @@ import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../saves/saver.dart';
+import '../sound/sound_effects.dart';
 import 'camp_scene.dart';
 import 'visitors/visitor_picker.dart';
 
@@ -40,7 +41,10 @@ class CampScreen extends ConsumerWidget {
               const SizedBox(width: 4),
               Expanded(child: Text('Camp', style: text.headlineLarge)),
               FilledButton(
-                onPressed: ref.read(saverProvider.notifier).save,
+                onPressed: () {
+                  ref.read(soundsProvider).play(SoundEffect.save);
+                  ref.read(saverProvider.notifier).save();
+                },
                 child: const Text('Save'),
               ),
             ],

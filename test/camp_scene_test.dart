@@ -11,6 +11,7 @@ import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/providers.dart';
 import 'package:habeat/game/progress.dart';
 import 'package:habeat/game/progress_provider.dart';
+import 'package:habeat/sound/sound_effects.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Stands in for visitors that are still to come.
@@ -24,6 +25,8 @@ class _Extra extends Visitor {
 
   @override
   PixelArt resting(int tick, {required bool isDark}) => moving.first;
+  @override
+  SoundEffect get sound => SoundEffect.fox;
   @override
   List<PixelArt> get moving => throw UnimplementedError();
   @override
