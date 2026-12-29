@@ -15,6 +15,17 @@ class ChartCard extends StatelessWidget {
     this.onTap,
   });
 
+  /// In place of a graph that would have too little to show.
+  const ChartCard.notEnough({
+    super.key,
+    required this.title,
+    required String needs,
+    this.onTap,
+  }) : figure = null,
+       unit = null,
+       finding = 'Not enough data yet. $needs',
+       child = null;
+
   final String title;
 
   /// A headline number on the right, such as 6.3 with the unit "/10".

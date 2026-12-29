@@ -17,6 +17,9 @@ class LogsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final logs = ref.watch(logsProvider).value ?? const <Log>[];
     final year = ref.watch(todayProvider).year;
+    // Everybody keeps one Mood log, so it can't be renamed or deleted.
+    final moods = logs.where((log) => log.isMood && log.year == year);
+    final mood = moods.length == 1 ? moods.single : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
@@ -36,17 +39,21 @@ class LogsScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(child: Text('${log.title} | ${log.year}')),
-                  IconButton(
-                    tooltip: 'Rename ${log.title}',
-                    onPressed: () =>
-                        showLogForm(context, year: log.year, existing: log),
-                    icon: const PixelIcon('edit'),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete ${log.title}',
-                    onPressed: () => _confirmDelete(context, ref, log),
-                    icon: const PixelIcon('delete', color: AppColors.danger),
-                  ),
+                  if (log == mood)
+                    const SizedBox(height: 48)
+                  else ...[
+                    IconButton(
+                      tooltip: 'Rename ${log.title}',
+                      onPressed: () =>
+                          showLogForm(context, year: log.year, existing: log),
+                      icon: const PixelIcon('edit'),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete ${log.title}',
+                      onPressed: () => _confirmDelete(context, ref, log),
+                      icon: const PixelIcon('delete', color: AppColors.danger),
+                    ),
+                  ],
                 ],
               ),
             ),

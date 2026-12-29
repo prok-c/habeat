@@ -111,9 +111,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final percent = tallyOf(days).percent;
     if (percent == null && days.every((day) => day.planned.isEmpty)) {
       return [
-        ChartCard(
+        ChartCard.notEnough(
           title: 'Quests',
-          finding: records.firstRoutine == null
+          needs: records.firstRoutine == null
               ? 'Set up your weekly routine to see how much of it gets done.'
               : 'Nothing was planned in this ${period.kind.name}.',
         ),
@@ -207,9 +207,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final today = records.today;
     final mean = average(series.within(period.span));
     if (mean == null) {
-      return ChartCard(
+      return ChartCard.notEnough(
         title: series.title,
-        finding: 'No scores yet. Score a day from 1 to 10 to see it here.',
+        needs: 'No day in this ${period.kind.name} has a score.',
         onTap: () => _open(ScoreAnalyticsScreen(title: series.title)),
       );
     }
@@ -242,34 +242,37 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final minutes = focusMinutes(records.sessions, period.span);
     final compared = period.comparison(today);
     final first = records.firstSession;
+    if (minutes == 0) {
+      return ChartCard.notEnough(
+        title: 'Focus time',
+        needs: 'No pomodoro sessions in this ${period.kind.name}.',
+        onTap: () => _open(const QuestAnalyticsScreen()),
+      );
+    }
     return ChartCard(
       title: 'Focus time',
-      figure: minutes == 0 ? null : duration(minutes),
-      finding: minutes == 0
-          ? 'No pomodoro sessions in this ${period.kind.name}.'
-          : change(
-              minutes,
-              // Before the first session there was no timer to compare with.
-              first == null || compared.end.isBefore(first)
-                  ? null
-                  : focusMinutes(records.sessions, compared),
-              period.comparisonName(today),
-              (minutes) => duration(minutes.round()),
-            ),
+      figure: duration(minutes),
+      finding: change(
+        minutes,
+        // Before the first session there was no timer to compare with.
+        first == null || compared.end.isBefore(first)
+            ? null
+            : focusMinutes(records.sessions, compared),
+        period.comparisonName(today),
+        (minutes) => duration(minutes.round()),
+      ),
       onTap: () => _open(const QuestAnalyticsScreen()),
-      child: minutes == 0
-          ? null
-          : BarsChart(
-              label: '${duration(minutes)} of focus',
-              values: [
-                for (final slot in _slots(period))
-                  focusMinutes(records.sessions, slot).toDouble(),
-              ],
-              names: _names(period),
-              show: (value) => duration(value.round()),
-              color: AppColors.ember,
-              height: 100,
-            ),
+      child: BarsChart(
+        label: '${duration(minutes)} of focus',
+        values: [
+          for (final slot in _slots(period))
+            focusMinutes(records.sessions, slot).toDouble(),
+        ],
+        names: _names(period),
+        show: (value) => duration(value.round()),
+        color: AppColors.ember,
+        height: 100,
+      ),
     );
   }
 }
