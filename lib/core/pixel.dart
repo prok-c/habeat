@@ -211,36 +211,6 @@ class PixelBar extends StatelessWidget {
   );
 }
 
-/// The campsite at the top of a screen, reaching under the status bar.
-class CampScene extends StatelessWidget {
-  const CampScene({super.key, required this.child});
-
-  /// Shown over the sky.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0xFF2A2140),
-    child: SafeArea(
-      bottom: false,
-      child: Stack(
-        children: [
-          const AspectRatio(
-            aspectRatio: 130 / 72,
-            child: Image(
-              image: AssetImage('assets/sprites/scene.png'),
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.none,
-              excludeFromSemantics: true,
-            ),
-          ),
-          Positioned(left: 20, right: 20, top: 12, child: child),
-        ],
-      ),
-    ),
-  );
-}
-
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key, this.trailing});
 

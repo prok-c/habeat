@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../camp/camp_scene.dart';
 import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
