@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/progress_provider.dart';
+import 'camp_animals.dart';
 import 'camp_art.dart';
 import 'camp_time.dart';
 
@@ -34,8 +35,10 @@ class CampScene extends ConsumerWidget {
               aspectRatio: _scene.aspectRatio,
               child: _LiveScene(
                 time,
-                hasOwl: arrived.contains('owl'),
-                hasStag: arrived.contains('stag'),
+                animals: [
+                  for (final animal in Animal.values)
+                    if (arrived.contains(animal.name)) animal,
+                ],
               ),
             ),
             Positioned(left: 20, right: 20, top: 12, child: child),
@@ -47,11 +50,12 @@ class CampScene extends ConsumerWidget {
 }
 
 class _LiveScene extends StatefulWidget {
-  const _LiveScene(this.time, {required this.hasOwl, required this.hasStag});
+  const _LiveScene(this.time, {required this.animals});
 
   final CampTime time;
-  final bool hasOwl;
-  final bool hasStag;
+
+  /// Those that have arrived.
+  final List<Animal> animals;
 
   @override
   State<_LiveScene> createState() => _LiveSceneState();
@@ -59,7 +63,7 @@ class _LiveScene extends StatefulWidget {
 
 class _LiveSceneState extends State<_LiveScene> {
   final _tick = ValueNotifier(0);
-  int? _startledAt;
+  final _taps = _Taps();
   Timer? _timer;
   late final _lifecycle = AppLifecycleListener(
     onHide: () => _timer?.cancel(),
@@ -96,12 +100,16 @@ class _LiveSceneState extends State<_LiveScene> {
     super.dispose();
   }
 
-  void _startle() {
-    final since = _startledAt;
-    if (!_moving || since != null && _tick.value - since < FoxPose.outing) {
-      return;
-    }
-    _startledAt = _tick.value;
+  void _tapAnimal(Animal animal) {
+    final since = _tick.value - (_taps.animals[animal] ?? -animal.outing);
+    if (_moving && since >= animal.outing) _taps.animals[animal] = _tick.value;
+  }
+
+  void _tapSky(Offset at) {
+    if (!_moving) return;
+    _taps.sky
+      ..removeWhere((tap) => _tick.value - tap.tick > _skySteps)
+      ..add((tick: _tick.value, x: at.dx.floor(), y: at.dy.floor()));
   }
 
   @override
@@ -119,89 +127,56 @@ class _LiveSceneState extends State<_LiveScene> {
             excludeFromSemantics: true,
           ),
           RepaintBoundary(
-            child: CustomPaint(
-              painter: _ScenePainter(widget, _tick, () => _startledAt),
+            child: CustomPaint(painter: _ScenePainter(widget, _tick, _taps)),
+          ),
+          Semantics(
+            button: true,
+            label: 'Sky',
+            child: GestureDetector(
+              key: const ValueKey('sky'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (tap) => _tapSky(tap.localPosition / pixel),
             ),
           ),
-          Positioned(
-            left: (FoxPose.home - 1) * pixel,
-            top: (FoxPose.ground - 17) * pixel,
-            width: 18 * pixel,
-            height: 18 * pixel,
-            child: Semantics(
-              button: true,
-              label: 'Fox',
-              child: GestureDetector(
-                key: const ValueKey('fox'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _startle,
+          for (final animal in widget.animals)
+            Positioned(
+              left: (animal.x - 1) * pixel,
+              top: (animal.y - 1) * pixel,
+              width: 18 * pixel,
+              height: 18 * pixel,
+              child: Semantics(
+                button: true,
+                label:
+                    '${animal.name[0].toUpperCase()}'
+                    '${animal.name.substring(1)}',
+                child: GestureDetector(
+                  key: ValueKey(animal),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _tapAnimal(animal),
+                ),
               ),
             ),
-          ),
         ],
       );
     },
   );
 }
 
-/// What the fox is doing, in steps since it was tapped.
-@immutable
-class FoxPose {
-  const FoxPose(this.art, this.x, {this.lift = 0, this.flipped = false});
+/// Steps until whatever a tap sent across the sky is gone.
+const _skySteps = 70;
 
-  /// Null [sinceTap] is a fox nobody has tapped yet.
-  factory FoxPose.at(int tick, int? sinceTap) {
-    if (sinceTap == null || sinceTap >= outing) {
-      return FoxPose(
-        tick % 34 == 33
-            ? foxBlinking
-            : tick % 48 >= 40 && tick % 4 < 2
-            ? foxWagging
-            : foxSitting,
-        home,
-      );
-    }
-    if (sinceTap < _startled) {
-      return FoxPose(foxSitting, home, lift: sinceTap < 2 ? 3 : 0);
-    }
-    final running = foxRunning[sinceTap % 2];
-    final out = sinceTap - _startled;
-    if (out < _run) return FoxPose(running, home + out * _stride);
-    final back = outing - sinceTap;
-    if (back <= _run) {
-      return FoxPose(running, home + back * _stride, flipped: true);
-    }
-    return const FoxPose(null, 0);
-  }
-
-  static const home = 78;
-  static const ground = 67;
-  static const _startled = 4;
-  static const _stride = 5;
-
-  /// Steps it takes to leave the scene.
-  static const _run = 11;
-  static const _away = 16;
-
-  /// Steps from the tap until it sits by the fire again.
-  static const outing = _startled + _run + _away + _run;
-
-  /// Null while it is out of sight.
-  final PixelArt? art;
-  final int x;
-  final int lift;
-  final bool flipped;
-
-  bool get isStartled => lift > 0;
+/// What was tapped, and at which step.
+class _Taps {
+  final animals = <Animal, int>{};
+  final sky = <({int tick, int x, int y})>[];
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this._camp, this._tick, this._startledAt)
-    : super(repaint: _tick);
+  _ScenePainter(this._camp, this._tick, this._taps) : super(repaint: _tick);
 
   final _LiveScene _camp;
   final ValueNotifier<int> _tick;
-  final int? Function() _startledAt;
+  final _Taps _taps;
 
   static const _stars = [
     (54, 14), (54, 16), (55, 22), (57, 14), (59, 21), (60, 18), (61, 22), //
@@ -232,6 +207,7 @@ class _ScenePainter extends CustomPainter {
       _drawStars(dot, tick);
     } else {
       _drawClouds(canvas, tick);
+      _drawBirds(canvas, tick);
     }
 
     final flicker = tick ~/ 2;
@@ -239,19 +215,6 @@ class _ScenePainter extends CustomPainter {
     if (_camp.time != CampTime.day) {
       _glow(dot, 15 + flicker % 2, const Color(0xFF7A6A30));
       _glow(dot, 8 + flicker * 3 % 5 ~/ 2, const Color(0xFFB98A36));
-    }
-    // The owl sits on top of the tent, and sleeps by day.
-    if (_camp.hasOwl) {
-      final awake = _camp.time.isDark && tick % 41 < 40;
-      (awake ? owlAwake : owlAsleep).draw(canvas, 31, 31);
-    }
-    if (_camp.hasStag) {
-      final stag = tick % 45 == 44
-          ? stagBlinking
-          : tick % 70 >= 66
-          ? stagListening
-          : stagStanding;
-      stag.draw(canvas, 4, 48);
     }
     fireFrames[flicker % fireFrames.length].draw(canvas, 57, 51);
     if (tick > 0) {
@@ -278,17 +241,16 @@ class _ScenePainter extends CustomPainter {
       );
     }
 
-    final startledAt = _startledAt();
-    final fox = FoxPose.at(tick, startledAt == null ? null : tick - startledAt);
-    final art = fox.art;
-    if (art == null) return;
-    art.draw(
-      canvas,
-      fox.x,
-      FoxPose.ground - art.rows.length - fox.lift,
-      flipped: fox.flipped,
-    );
-    if (fox.isStartled) surprise.draw(canvas, fox.x + 9, 41);
+    for (final animal in _camp.animals) {
+      final tapped = _taps.animals[animal];
+      animal
+          .pose(
+            tick,
+            tapped == null ? null : tick - tapped,
+            isDark: _camp.time.isDark,
+          )
+          .draw(canvas);
+    }
   }
 
   void _drawStars(
@@ -309,16 +271,43 @@ class _ScenePainter extends CustomPainter {
       );
     }
 
-    // A shooting star every 15 seconds or so.
-    final shot = tick % 120 - 60;
-    if (shot >= 0 && shot < 9) {
-      final from = 14 + tick ~/ 120 * 23 % 50;
-      for (var tail = 0; tail < 4 && tail <= shot; tail++) {
-        dot(
-          from + (shot - tail) * 3,
-          15 + shot - tail,
-          [_bright, _dim, _dim, _faint][tail],
-          2,
+    // One shoots by itself every 15 seconds or so, and one for each tap.
+    _shootingStar(dot, 14 + tick ~/ 120 * 23 % 50, 15, tick % 120 - 60);
+    for (final tap in _taps.sky) {
+      _shootingStar(dot, tap.x, tap.y.clamp(4, 28), tick - tap.tick);
+    }
+  }
+
+  /// Falls away from the nearest side of the sky.
+  void _shootingStar(
+    void Function(int x, int y, Color color, [int width]) dot,
+    int x,
+    int y,
+    int age,
+  ) {
+    if (age < 0 || age >= 12) return;
+    final direction = x < _scene.width / 2 ? 1 : -1;
+    for (var tail = 0; tail < 5 && tail <= age; tail++) {
+      final at = age - tail;
+      dot(
+        x + at * 3 * direction,
+        y + at,
+        [_bright, _bright, _dim, _dim, _faint][tail],
+        2,
+      );
+    }
+  }
+
+  /// By day there are no stars to shoot, so a tap sends up three birds.
+  void _drawBirds(Canvas canvas, int tick) {
+    for (final tap in _taps.sky) {
+      final age = tick - tap.tick;
+      final direction = tap.x < _scene.width / 2 ? 1 : -1;
+      for (final (i, (x, y)) in const [(0, 0), (-7, 3), (-8, -4)].indexed) {
+        birdFlying[(age + i) ~/ 2 % 2].draw(
+          canvas,
+          tap.x - 2 + (x + age * 2) * direction,
+          tap.y.clamp(12, 34) + y - age ~/ 4,
         );
       }
     }

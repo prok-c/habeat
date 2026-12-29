@@ -216,6 +216,46 @@ final owlAsleep = PixelArt([
   ..._owl.skip(7),
 ]);
 
+/// Its wings up, then down.
+final owlFlying = [
+  PixelArt(const [
+    '........................',
+    'bb......b......b......bb',
+    'bBb.....bb....bb.....bBb',
+    'bBBb....bBBBBBBb....bBBb',
+    'bBBBb..bBwwBBwwBb..bBBBb',
+    '.bBBBb.bwyywwyywb.bBBBb.',
+    '.bBtBBbbwykwwykwbbBBtBb.',
+    '..bBtBBbBwwoowwBbBBtBb..',
+    '...bBBBbBBBooBBBbBBBb...',
+    '.....bbbBtBtBtBBbbb.....',
+    '.......bbBtBtBtbb.......',
+    '.......bbtBtBtBbb.......',
+    '........bbBtBtbb........',
+    '.........bbbbbb.........',
+    '..........o..o..........',
+    '........................',
+  ]),
+  PixelArt(const [
+    '........................',
+    '........b......b........',
+    '........bb....bb........',
+    '........bBBBBBBb........',
+    '.....bbbBwwBBwwBbbb.....',
+    '...bbBBbwyywwyywbBBbb...',
+    '..bBBBBbwykwwykwbBBBBb..',
+    '.bBBtBBbBwwoowwBbBBtBBb.',
+    '.bBtBBbbBBBooBBBbbBBtBb.',
+    'bBBBb..bBtBtBtBBb..bBBBb',
+    'bBBb...bbBtBtBtbb...bBBb',
+    'bBb....bbtBtBtBbb....bBb',
+    'bb......bbBtBtbb......bb',
+    '.........bbbbbb.........',
+    '..........o..o..........',
+    '........................',
+  ]),
+];
+
 const _stag = [
   '.T..T....T..T...',
   '.TT.T....T.TT...',
@@ -245,6 +285,28 @@ final stagListening = PixelArt([
   '....BBBBBBB.....',
   ..._stag.skip(6),
 ]);
+
+/// Leaping to the left, its legs together and then stretched.
+final stagLeaping = [
+  PixelArt([
+    ..._stag.take(13),
+    '....BBBBBBBBw...',
+    '.....BB.BB......',
+    '......b.b.......',
+  ]),
+  PixelArt([
+    ..._stag.take(13),
+    '....BBBBBBBBw...',
+    '..BB......BB....',
+    '.b..........b...',
+  ]),
+];
+
+/// The birds that cross a daytime sky.
+final birdFlying = [
+  PixelArt(const ['k...k', '.k.k.', '..k..']),
+  PixelArt(const ['.....', '.kkk.', 'k...k']),
+];
 
 final clouds = [
   PixelArt(const [
