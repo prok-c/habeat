@@ -25,6 +25,9 @@ abstract interface class DocStore {
   /// Deletes the record and everything stored under it.
   Future<void> delete(String path);
 
+  /// Every record, by path.
+  Future<Map<String, Fields>> readAll();
+
   /// Makes sure everything is safely stored. Changes are already stored as
   /// they are made, so this is a second line of defense.
   Future<void> save();
@@ -74,6 +77,9 @@ class MemoryDocStore implements LocalDocStore {
     );
     return out.stream;
   }
+
+  @override
+  Future<Map<String, Fields>> readAll() async => {...docs};
 
   @override
   Future<void> merge(String path, Fields fields) async {

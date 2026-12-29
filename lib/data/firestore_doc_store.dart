@@ -16,6 +16,17 @@ class FirestoreDocStore implements DocStore {
   final FirebaseFirestore _db;
   final DocumentReference<Fields> _root;
 
+  /// Every collection the app writes to.
+  static const _collections = [
+    'logs',
+    'activities',
+    'routines',
+    'routineDays',
+    'focusDays',
+    'profile',
+    'timer',
+  ];
+
   /// Collections inside records. Firestore doesn't delete these by itself.
   static const _nested = {'logs': 'days'};
 
@@ -52,6 +63,43 @@ class FirestoreDocStore implements DocStore {
       }
     }
     _send(batch.commit());
+  }
+
+  @override
+  Future<Map<String, Fields>> readAll() async => {
+    for (final doc in await _all(Source.serverAndCache))
+      doc.reference.path.substring(_root.path.length + 1): doc.data(),
+  };
+
+  /// Deletes everything, and waits until it is gone from the cloud. It asks
+  /// the cloud what there is, because another phone may have added records.
+  Future<void> deleteAll() async {
+    final docs = await _all(Source.server);
+    for (var start = 0; start < docs.length; start += _maxBatch) {
+      final batch = _db.batch();
+      for (final doc in docs.skip(start).take(_maxBatch)) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+  }
+
+  /// What is inside a record comes before the record itself, so that a
+  /// deletion cut short can still find the rest.
+  Future<List<QueryDocumentSnapshot<Fields>>> _all(Source source) async {
+    final options = GetOptions(source: source);
+    final found = <QueryDocumentSnapshot<Fields>>[];
+    for (final collection in _collections) {
+      final docs = (await _root.collection(collection).get(options)).docs;
+      if (_nested[collection] case final nested?) {
+        final inside = await Future.wait([
+          for (final doc in docs) doc.reference.collection(nested).get(options),
+        ]);
+        found.addAll(inside.expand((snapshot) => snapshot.docs));
+      }
+      found.addAll(docs);
+    }
+    return found;
   }
 
   /// Waits a moment for changes to reach the cloud. Offline they are still

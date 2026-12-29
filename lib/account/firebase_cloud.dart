@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../data/doc_store.dart';
@@ -38,23 +39,58 @@ class FirebaseCloud implements Cloud {
 
   @override
   Future<Account?> signIn() async {
-    final GoogleSignInAccount google;
+    final credential = await _askGoogle();
+    if (credential == null) return null;
+    await _auth.signInWithCredential(credential);
+    return account;
+  }
+
+  /// Null when the person backs out.
+  Future<AuthCredential?> _askGoogle() async {
     try {
-      google = await (await _google).authenticate();
+      final google = await (await _google).authenticate();
+      return GoogleAuthProvider.credential(
+        idToken: google.authentication.idToken,
+      );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) return null;
       rethrow;
     }
-    await _auth.signInWithCredential(
-      GoogleAuthProvider.credential(idToken: google.authentication.idToken),
-    );
-    return account;
+  }
+
+  @override
+  Future<bool> confirmIdentity() async {
+    final credential = await _askGoogle();
+    if (credential == null) return false;
+    // Fails for any other account than the one signed in.
+    await _auth.currentUser!.reauthenticateWithCredential(credential);
+    return true;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser!;
+    // Records first: without the account nobody could reach them any more.
+    await FirestoreDocStore(_db, user.uid).deleteAll();
+    await user.delete();
+    try {
+      await (await _google).disconnect();
+      await _forgetRecords();
+    } on Exception catch (error) {
+      // The account is gone, so this can't count as a failure.
+      debugPrint('Cleaning up after deleting failed: $error');
+    }
   }
 
   @override
   Future<void> signOut() async {
     await _auth.signOut();
     await (await _google).signOut();
+    await _forgetRecords();
+  }
+
+  /// Removes Firestore's own copy from the phone.
+  Future<void> _forgetRecords() async {
     await _db.terminate();
     await _db.clearPersistence();
     _keepEverything();
