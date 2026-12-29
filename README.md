@@ -31,7 +31,6 @@ There is no iPhone version yet.
 - **Watch your camp grow.** See your level, your streaks and your visitors. The sky
   follows your clock, from sunrise to night. Try tapping it, and the
   animals too. Choose up to three visitors to stay at your camp.
-
 - **Hear it.** Quests, animals and level-ups have their own sounds. There is a song for
   the day and one for the night, which stay off until you turn them on. Tap the person
   icon to set how loud each one is.
