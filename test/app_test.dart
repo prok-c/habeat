@@ -10,6 +10,8 @@ import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_cloud.dart';
+
 class _FakeAlerts implements FocusAlerts {
   List<FocusAlert> upcoming = [];
 
@@ -41,6 +43,7 @@ void main() {
   Future<_CountingStore> open(
     WidgetTester tester, [
     Map<String, Fields>? docs,
+    Cloud? cloud,
   ]) async {
     tester.view
       ..physicalSize = const Size(393, 852)
@@ -57,6 +60,7 @@ void main() {
       ProviderScope(
         overrides: [
           localStoreProvider.overrideWithValue(store),
+          cloudProvider.overrideWithValue(cloud),
           todayProvider.overrideWithValue(today),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),
@@ -235,6 +239,49 @@ void main() {
     }
     await tester.pump(const Duration(minutes: 1));
     expect(store.saves, 2);
+  });
+
+  testWidgets('signing in keeps what is on the phone, and out clears it', (
+    tester,
+  ) async {
+    final cloud = FakeCloud();
+    final store = await open(tester, study, cloud);
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sign in with Google'), 100);
+    await tester.ensureVisible(find.text('Sign in with Google'));
+    await tester.pumpAndSettle();
+
+    cloud.offline = true;
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Couldn't sign in"), findsOneWidget);
+    expect(store.docs, isNotEmpty);
+
+    cloud.offline = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saving to me@example.com'), findsOneWidget);
+    expect(store.docs, isEmpty);
+    await tester.tap(find.text('Logs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Study | 2027'), findsOneWidget);
+
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sign out'), 100);
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    await tester.tap(find.text('Logs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Study | 2027'), findsNothing);
   });
 
   testWidgets('a session started from a quest counts and earns XP', (

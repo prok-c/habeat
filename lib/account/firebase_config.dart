@@ -10,6 +10,6 @@ const firebaseOptions = FirebaseOptions(
   storageBucket: 'habeat-mobile.firebasestorage.app',
 );
 
-/// The "web client" ID in the same file, the `oauth_client` of type 3. While
-/// this is empty the app runs without sign-in.
-const googleServerClientId = '';
+/// The "web client" ID in the same file, the `oauth_client` of type 3.
+const googleServerClientId =
+    '67901106178-72qsvearb95acge3vkr0an15e141q4r2.apps.googleusercontent.com';

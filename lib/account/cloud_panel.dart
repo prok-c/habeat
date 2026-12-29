@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +6,7 @@ import '../core/pixel.dart';
 import '../core/theme.dart';
 import 'account.dart';
 
-/// Signing in and out. Empty in builds without a Firebase project.
+/// Signing in and out. Empty when there is no [Cloud].
 class CloudPanel extends ConsumerStatefulWidget {
   const CloudPanel({super.key});
 
@@ -23,9 +24,10 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       await action();
     } on Exception catch (error) {
       debugPrint('$failed $error');
+      final reason = error is FirebaseException ? ' (${error.code})' : '';
       messenger
         ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(failed)));
+        ..showSnackBar(SnackBar(content: Text('$failed$reason')));
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -82,7 +84,7 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
               : () => account == null
                     ? _run(
                         ref.read(accountProvider.notifier).signIn,
-                        "Couldn't sign in. Check your connection and try again.",
+                        "Couldn't sign in. Everything is still on this phone.",
                       )
                     : _run(_signOut, "Couldn't sign out. Please try again."),
           child: Text(

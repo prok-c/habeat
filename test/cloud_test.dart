@@ -6,34 +6,7 @@ import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/firestore_doc_store.dart';
 import 'package:habeat/data/providers.dart';
 
-class _FakeCloud implements Cloud {
-  final db = FakeFirebaseFirestore();
-  var offline = false;
-
-  static const me = Account(uid: 'me', email: 'me@example.com');
-
-  @override
-  Account? account;
-
-  @override
-  Future<Account?> signIn() async => account = me;
-
-  @override
-  Future<void> signOut() async => account = null;
-
-  @override
-  Future<bool> isSynced() async => true;
-
-  @override
-  FirestoreDocStore storeOf(Account account) =>
-      FirestoreDocStore(db, account.uid);
-
-  @override
-  Future<void> upload(Account account, Map<String, Fields> docs) async {
-    if (offline) throw Exception('No connection');
-    await storeOf(account).upload(docs);
-  }
-}
+import 'fake_cloud.dart';
 
 void main() {
   group('Firestore store', () {
@@ -86,11 +59,11 @@ void main() {
   });
 
   group('signing in', () {
-    late _FakeCloud cloud;
+    late FakeCloud cloud;
     late MemoryDocStore local;
     late ProviderContainer container;
     setUp(() {
-      cloud = _FakeCloud();
+      cloud = FakeCloud();
       local = MemoryDocStore({
         'logs/a': {'title': 'On this phone'},
       });
@@ -104,7 +77,7 @@ void main() {
     });
 
     test('moves the records on the phone to the account', () async {
-      await cloud.storeOf(_FakeCloud.me).merge('logs/b', {'title': 'Older'});
+      await cloud.storeOf(FakeCloud.me).merge('logs/b', {'title': 'Older'});
       expect(container.read(docStoreProvider), same(local));
       expect(await container.read(accountProvider.notifier).signIn(), isTrue);
       expect(local.docs, isEmpty);

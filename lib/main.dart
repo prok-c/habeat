@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 
 import 'account/account.dart';
 import 'account/firebase_cloud.dart';
-import 'account/firebase_config.dart';
 import 'app.dart';
 import 'data/file_doc_store.dart';
 import 'focus/focus_alerts.dart';
@@ -22,12 +21,7 @@ Future<void> main() async {
   });
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
-  final cloud = googleServerClientId.isEmpty
-      ? null
-      : await FirebaseCloud.start(
-          firebaseOptions,
-          serverClientId: googleServerClientId,
-        );
+  final cloud = await FirebaseCloud.start();
   runApp(
     ProviderScope(
       overrides: [

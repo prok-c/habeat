@@ -29,7 +29,7 @@ abstract interface class Cloud {
   Future<void> upload(Account account, Map<String, Fields> docs);
 }
 
-/// Null in builds without a Firebase project.
+/// Null in tests that don't need it.
 final cloudProvider = Provider<Cloud?>((ref) => null);
 
 /// The records of someone who isn't signed in. Set in `main`, or per test.

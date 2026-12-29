@@ -6,18 +6,20 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../data/doc_store.dart';
 import '../data/firestore_doc_store.dart';
 import 'account.dart';
+import 'firebase_config.dart';
 
 class FirebaseCloud implements Cloud {
   FirebaseCloud._();
 
-  static Future<FirebaseCloud> start(
-    FirebaseOptions options, {
-    required String serverClientId,
-  }) async {
-    await Firebase.initializeApp(options: options);
-    await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
+  static Future<FirebaseCloud> start() async {
+    await Firebase.initializeApp(options: firebaseOptions);
     return FirebaseCloud._().._keepEverything();
   }
+
+  /// Set up on first use, so a problem with it can't stop the app from opening.
+  late final Future<GoogleSignIn> _google = GoogleSignIn.instance
+      .initialize(serverClientId: googleServerClientId)
+      .then((_) => GoogleSignIn.instance);
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -38,7 +40,7 @@ class FirebaseCloud implements Cloud {
   Future<Account?> signIn() async {
     final GoogleSignInAccount google;
     try {
-      google = await GoogleSignIn.instance.authenticate();
+      google = await (await _google).authenticate();
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) return null;
       rethrow;
@@ -52,7 +54,7 @@ class FirebaseCloud implements Cloud {
   @override
   Future<void> signOut() async {
     await _auth.signOut();
-    await GoogleSignIn.instance.signOut();
+    await (await _google).signOut();
     await _db.terminate();
     await _db.clearPersistence();
     _keepEverything();
