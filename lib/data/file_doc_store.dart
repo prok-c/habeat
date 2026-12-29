@@ -14,10 +14,7 @@ class FileDocStore extends MemoryDocStore {
     final docs = <String, Fields>{};
     if (await file.exists()) {
       try {
-        final json = jsonDecode(await file.readAsString()) as Map;
-        for (final MapEntry(:key, :value) in json.entries) {
-          docs[key as String] = (value as Map).cast<String, Object?>();
-        }
+        docs.addAll(docsFromJson(jsonDecode(await file.readAsString())));
       } on Object catch (error) {
         // Keep an unreadable file for recovery instead of saving over it.
         if (error is! FormatException && error is! TypeError) rethrow;
@@ -29,15 +26,20 @@ class FileDocStore extends MemoryDocStore {
     return FileDocStore._(file, docs);
   }
 
-  /// Saves one at a time. Each save writes a second file and swaps it in, so a
-  /// crash midway leaves the previous version intact.
+  /// Saves one at a time, so an older version never lands on a newer one.
   @override
   Future<void> persist() {
     final json = jsonEncode(docs);
-    return _lastSave = _lastSave.catchError((_) {}).then((_) async {
-      final temp = File('${_file.path}.tmp');
-      await temp.writeAsString(json, flush: true);
-      await temp.rename(_file.path);
-    });
+    return _lastSave = _lastSave
+        .catchError((_) {})
+        .then((_) => writeSafely(_file, json));
   }
+}
+
+/// Writes a second file and swaps it in, so a crash midway leaves the previous
+/// version intact.
+Future<void> writeSafely(File file, String text) async {
+  final temp = File('${file.path}.tmp');
+  await temp.writeAsString(text, flush: true);
+  await temp.rename(file.path);
 }

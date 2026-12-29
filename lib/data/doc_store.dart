@@ -24,6 +24,12 @@ abstract interface class DocStore {
 
   /// Deletes the record and everything stored under it.
   Future<void> delete(String path);
+
+  /// A copy of every record, by path.
+  Future<Map<String, Fields>> readAll();
+
+  /// Swaps all records for [docs].
+  Future<void> replaceAll(Map<String, Fields> docs);
 }
 
 String newId() {
@@ -37,7 +43,9 @@ class MemoryDocStore implements DocStore {
   MemoryDocStore([Map<String, Fields>? docs]) : docs = docs ?? {};
 
   final Map<String, Fields> docs;
-  final _changes = StreamController<String>.broadcast(sync: true);
+
+  /// The path that changed, or null when everything did.
+  final _changes = StreamController<String?>.broadcast(sync: true);
 
   @override
   Stream<List<Doc>> watch(String collection) {
@@ -50,12 +58,14 @@ class MemoryDocStore implements DocStore {
           Doc(path.substring(prefix.length), Map.unmodifiable(fields)),
     ];
 
-    StreamSubscription<String>? changes;
+    StreamSubscription<String?>? changes;
     late final StreamController<List<Doc>> out;
     out = StreamController(
       onListen: () {
         out.add(read());
-        changes = _changes.stream.where(inside).listen((_) => out.add(read()));
+        changes = _changes.stream
+            .where((path) => path == null || inside(path))
+            .listen((_) => out.add(read()));
       },
       onCancel: () => changes?.cancel(),
     );
@@ -76,6 +86,19 @@ class MemoryDocStore implements DocStore {
     await persist();
   }
 
+  @override
+  Future<Map<String, Fields>> readAll() async => {...docs};
+
+  @override
+  Future<void> replaceAll(Map<String, Fields> docs) async {
+    final copy = {...docs};
+    this.docs
+      ..clear()
+      ..addAll(copy);
+    _changes.add(null);
+    await persist();
+  }
+
   /// Called after every change, for stores that outlive the app.
   Future<void> persist() async {}
 }
@@ -89,4 +112,10 @@ Fields _merged(Fields old, Fields update) => {
             value.cast<String, Object?>(),
           )
         : value,
+};
+
+/// Reads records back from decoded JSON. Throws a [TypeError] on other data.
+Map<String, Fields> docsFromJson(Object? json) => {
+  for (final MapEntry(:key, :value) in (json as Map).entries)
+    key as String: (value as Map).cast<String, Object?>(),
 };

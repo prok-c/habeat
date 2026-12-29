@@ -33,7 +33,25 @@ class LogRepository {
   Future<void> renameLog(String logId, String title) =>
       _store.merge('logs/$logId', {'title': title});
 
-  Future<void> deleteLog(String logId) => _store.delete('logs/$logId');
+  /// Deletes a log and its days. The XP its [loggedDays] earned is kept.
+  Future<void> deleteLog(String logId, {required int loggedDays}) async {
+    final kept = await watchDeletedDays().first;
+    await _store.merge('profile/score', {'deletedDays': kept + loggedDays});
+    await _store.delete('logs/$logId');
+  }
+
+  /// How many logged days were in logs that have since been deleted.
+  Stream<int> watchDeletedDays() => _store
+      .watch('profile')
+      .map(
+        (docs) =>
+            docs
+                    .where((doc) => doc.id == 'score')
+                    .firstOrNull
+                    ?.fields['deletedDays']
+                as int? ??
+            0,
+      );
 
   Future<void> setColor(String logId, DateTime day, String color) =>
       _saveDay(logId, day, {'color': color});
@@ -63,6 +81,10 @@ final logRepositoryProvider = Provider(
 
 final logsProvider = StreamProvider(
   (ref) => ref.watch(logRepositoryProvider).watchLogs(),
+);
+
+final deletedDaysProvider = StreamProvider(
+  (ref) => ref.watch(logRepositoryProvider).watchDeletedDays(),
 );
 
 final daysProvider = StreamProvider.family<Map<String, DayEntry>, String>(

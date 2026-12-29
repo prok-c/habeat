@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
 import '../core/palette.dart';
+import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../game/progress.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
 
@@ -20,7 +22,7 @@ Future<void> showDayEditor(
   context: context,
   barrierDismissible: true,
   barrierLabel: 'Close',
-  barrierColor: Colors.black54,
+  barrierColor: AppColors.background.withValues(alpha: 0.8),
   pageBuilder: (_, _, _) => BackdropFilter(
     filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
     child: DayEditor(log: log, day: day),
@@ -141,7 +143,10 @@ class _DayEditorState extends ConsumerState<DayEditor> {
               type: MaterialType.transparency,
               child: Column(
                 children: [
-                  Text(widget.log.title, style: const TextStyle(fontSize: 26)),
+                  Text(
+                    widget.log.title,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                   Row(
                     children: [
                       IconButton(
@@ -149,7 +154,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                         onPressed: previous.year == widget.log.year
                             ? () => _goTo(previous)
                             : null,
-                        icon: const Icon(Icons.chevron_left),
+                        icon: const PixelIcon('next', flipped: true),
                       ),
                       Expanded(
                         child: Text(
@@ -164,7 +169,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                             next.year == widget.log.year && !next.isAfter(today)
                             ? () => _goTo(next)
                             : null,
-                        icon: const Icon(Icons.chevron_right),
+                        icon: const PixelIcon('next'),
                       ),
                     ],
                   ),
@@ -187,12 +192,14 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text(
-                          'Done',
-                          style: TextStyle(color: AppColors.create),
+                      if (!entry.isEmpty)
+                        const Text(
+                          '+$xpPerLoggedDay XP',
+                          style: TextStyle(color: AppColors.gold),
                         ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Done'),
                       ),
                     ],
                   ),
@@ -215,18 +222,13 @@ class _DayEditorState extends ConsumerState<DayEditor> {
             color: entry.color == null
                 ? AppColors.emptyDay
                 : hexColor(entry.color!),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: AppColors.outline),
           ),
         ),
         const SizedBox(height: 12),
         for (final MapEntry(key: shade, value: colors) in palette.entries)
           Row(
             children: [
-              SizedBox(
-                width: 52,
-                child: Text(shade, style: const TextStyle(fontSize: 12)),
-              ),
+              SizedBox(width: 64, child: Text(shade, style: quietStyle)),
               for (final hex in colors.values)
                 Expanded(
                   child: _ColorDot(
@@ -297,10 +299,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
               const SizedBox(width: 8),
               Text(
                 '${_note.text.runes.length}/$maxNoteLength',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.quietText,
-                ),
+                style: quietStyle,
               ),
             ],
           ),
@@ -311,6 +310,8 @@ class _DayEditorState extends ConsumerState<DayEditor> {
             for (final tag in entry.tags)
               InputChip(
                 label: Text(tag),
+                deleteIcon: const PixelIcon('close', size: 12),
+                deleteButtonTooltipMessage: 'Remove $tag',
                 onDeleted: () => _logs.setTags(
                   widget.log.id,
                   _day,
@@ -330,7 +331,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
               suffixIcon: IconButton(
                 tooltip: 'Add tag',
                 onPressed: () => _addTag(entry.tags),
-                icon: const Icon(Icons.add, size: 20),
+                icon: const PixelIcon('add', size: 18),
               ),
             ),
           ),
@@ -362,18 +363,7 @@ class _ColorDot extends StatelessWidget {
       child: SizedBox(
         height: 44,
         child: Center(
-          child: Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: hexColor(hex),
-              border: Border.all(
-                color: selected ? Colors.white : AppColors.outline,
-                width: selected ? 3 : 1,
-              ),
-            ),
-          ),
+          child: Swatch(color: hexColor(hex), size: 32, selected: selected),
         ),
       ),
     ),

@@ -1,80 +1,143 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'pixel.dart';
+
 abstract final class AppColors {
-  static const background = Color(0xFF111010);
-  static const card = Color(0xFF1A1818);
-  static const emptyDay = Color(0xFF2B2B2B);
-  static const outline = Color(0xFF3D3A3A);
-  static const quietText = Color(0xFFA8A4A4);
-  static const create = Color(0xFF66D506);
-  static const danger = Color(0xFFFF5A5A);
+  static const background = Color(0xFF221A30);
+  static const card = Color(0xFF33284A);
+  static const emptyDay = Color(0xFF463866);
+  static const outline = Color(0xFF57467A);
+  static const text = Color(0xFFFFF1D6);
+  static const quietText = Color(0xFFC3B4DB);
+  static const gold = Color(0xFFFFD35C);
+  static const green = Color(0xFF7FD05A);
+  static const danger = Color(0xFFFF7A6E);
 }
+
+const quietStyle = TextStyle(fontSize: 20, color: AppColors.quietText);
 
 Color hexColor(String hex) => Color(0xFF000000 | int.parse(hex, radix: 16));
 
+/// Jersey 10 is drawn small and in one weight, so sizes run larger than usual
+/// and nothing asks for bold.
+TextTheme _textTheme() {
+  TextStyle size(double size) => TextStyle(
+    fontFamily: 'Jersey10',
+    fontSize: size,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    height: 1.15,
+    color: AppColors.text,
+  );
+  return TextTheme(
+    displayLarge: size(64),
+    displayMedium: size(56),
+    displaySmall: size(48),
+    headlineLarge: size(48),
+    headlineMedium: size(40),
+    headlineSmall: size(32),
+    titleLarge: size(27),
+    titleMedium: size(24),
+    titleSmall: size(22),
+    bodyLarge: size(24),
+    bodyMedium: size(24),
+    bodySmall: size(20),
+    labelLarge: size(24),
+    labelMedium: size(20),
+    labelSmall: size(18),
+  );
+}
+
 ThemeData buildTheme() {
+  final text = _textTheme();
+  const shape = PixelBorder();
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: AppColors.create,
+        seedColor: AppColors.gold,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: AppColors.create,
-        onPrimary: Colors.black,
+        primary: AppColors.gold,
+        onPrimary: AppColors.background,
         surface: AppColors.background,
-        onSurface: Colors.white,
+        onSurface: AppColors.text,
+        onSurfaceVariant: AppColors.quietText,
+        outline: AppColors.outline,
         error: AppColors.danger,
       );
   return ThemeData(
     colorScheme: scheme,
+    fontFamily: 'Jersey10',
+    textTheme: text,
     scaffoldBackgroundColor: AppColors.background,
-    appBarTheme: const AppBarTheme(
+    iconTheme: const IconThemeData(color: AppColors.text),
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.background,
+      foregroundColor: AppColors.text,
       scrolledUnderElevation: 0,
       centerTitle: true,
+      toolbarHeight: 84,
+      titleTextStyle: text.headlineMedium,
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: AppColors.background,
-      indicatorColor: AppColors.emptyDay,
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const PixelIcon('back'),
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: AppColors.card),
-  );
-}
-
-/// The rounded dark panel used for every row and box in the design.
-class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.onTap, this.padding});
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.card,
-    borderRadius: BorderRadius.circular(14),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding:
-            padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: child,
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.card,
+      indicatorColor: Colors.transparent,
+      height: 72,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(color: _navColor(states)),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => text.labelMedium!.copyWith(color: _navColor(states)),
       ),
     ),
-  );
-}
-
-class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: const TextStyle(color: AppColors.quietText)),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: AppColors.card,
+      shape: PixelBorder(side: BorderSide(width: 4, color: AppColors.outline)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: shape,
+        minimumSize: const Size(48, 52),
+        textStyle: text.labelLarge,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.text,
+        shape: shape,
+        textStyle: text.labelLarge,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: AppColors.emptyDay,
+      selectedColor: AppColors.outline,
+      side: BorderSide.none,
+      shape: const PixelBorder(notch: 3),
+      labelStyle: text.bodySmall,
+      deleteIconColor: AppColors.quietText,
+      showCheckmark: false,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.text,
+      contentTextStyle: text.bodyMedium!.copyWith(color: AppColors.background),
+      shape: shape,
+      behavior: SnackBarBehavior.floating,
+    ),
+    tooltipTheme: TooltipThemeData(
+      textStyle: text.bodySmall!.copyWith(color: AppColors.background),
+      decoration: const ShapeDecoration(color: AppColors.text, shape: shape),
+    ),
+    inputDecorationTheme: const InputDecorationTheme(
+      hintStyle: TextStyle(color: AppColors.quietText),
+      labelStyle: TextStyle(color: AppColors.quietText),
+      counterStyle: TextStyle(fontSize: 18, color: AppColors.quietText),
     ),
   );
 }
+
+Color _navColor(Set<WidgetState> states) =>
+    states.contains(WidgetState.selected)
+    ? AppColors.gold
+    : AppColors.quietText;

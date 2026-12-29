@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
+import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../game/progress.dart';
+import '../game/progress_provider.dart';
 import '../logs/day_editor.dart';
 import '../logs/log_form.dart';
 import '../logs/log_models.dart';
@@ -32,10 +35,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final routines = ref.watch(routinesProvider).value;
     final activities = ref.watch(activitiesProvider).value;
     final done = ref.watch(doneProvider).value;
+    final progress = ref.watch(progressProvider);
     if (logs == null ||
         routines == null ||
         activities == null ||
-        done == null) {
+        done == null ||
+        progress == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -44,107 +49,212 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final doneToday = done[dateKey(day)] ?? const {};
     final yearLogs = logs.where((log) => log.year == day.year).toList();
 
+    final finished = planned.where((a) => doneToday.contains(a.id)).length;
+    final text = Theme.of(context).textTheme;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Previous day',
-              onPressed: () => setState(() => _daysAgo++),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Expanded(
-              child: Column(
+        CampScene(child: _LevelBar(progress)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Text(
-                    _daysAgo == 0 ? 'Today' : weekdayNames[day.weekday - 1],
-                    style: const TextStyle(fontSize: 32),
+                  IconButton(
+                    tooltip: 'Previous day',
+                    onPressed: () => setState(() => _daysAgo++),
+                    icon: const PixelIcon('next', flipped: true),
                   ),
-                  Text(
-                    _daysAgo == 0
-                        ? '${weekdayNames[day.weekday - 1]}, ${longDate(day)}'
-                        : longDate(day),
-                    style: const TextStyle(color: AppColors.quietText),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text(
+                          _daysAgo == 0
+                              ? 'Today'
+                              : weekdayNames[day.weekday - 1],
+                          style: text.headlineLarge,
+                        ),
+                        Text(
+                          _daysAgo == 0
+                              ? '${weekdayNames[day.weekday - 1]}, '
+                                    '${day.day} ${monthNames[day.month - 1]}'
+                              : longDate(day),
+                          textAlign: TextAlign.center,
+                          style: quietStyle,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next day',
+                    disabledColor: AppColors.outline,
+                    onPressed: _daysAgo == 0
+                        ? null
+                        : () => setState(() => _daysAgo--),
+                    icon: const PixelIcon('next'),
                   ),
                 ],
               ),
-            ),
-            IconButton(
-              tooltip: 'Next day',
-              onPressed: _daysAgo == 0
-                  ? null
-                  : () => setState(() => _daysAgo--),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
+              const SizedBox(height: 16),
+              _Fire(progress),
+              SectionTitle(
+                'Quests',
+                trailing: planned.isEmpty
+                    ? null
+                    : '$finished of ${planned.length}',
+              ),
+              if (planned.isEmpty)
+                Panel(
+                  onTap: widget.onEditRoutine,
+                  child: Text(
+                    routine.isEmpty
+                        ? 'Set up your weekly routine'
+                        : 'Nothing planned for this day',
+                  ),
+                ),
+              for (final activity in planned)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _QuestTile(
+                    activity: activity,
+                    streak: progress.habits[activity.id]?.current ?? 0,
+                    done: doneToday.contains(activity.id),
+                    onChanged: (value) => ref
+                        .read(routineRepositoryProvider)
+                        .setDone(day, activity.id, value),
+                  ),
+                ),
+              const SectionTitle('Logs', trailing: '+$xpPerLoggedDay XP each'),
+              for (final log in yearLogs)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _LogTile(log: log, day: day),
+                ),
+              if (yearLogs.isEmpty)
+                Panel(
+                  onTap: () => showLogForm(context, year: day.year),
+                  child: Text('Create a log for ${day.year}'),
+                ),
+            ],
+          ),
         ),
-        SectionTitle(
-          planned.isEmpty
-              ? 'Routine'
-              : 'Routine  '
-                    '${planned.where((a) => doneToday.contains(a.id)).length}'
-                    '/${planned.length}',
-        ),
-        if (planned.isEmpty)
-          Panel(
-            onTap: widget.onEditRoutine,
-            child: Text(
-              routine.isEmpty
-                  ? 'Set up your weekly routine'
-                  : 'Nothing planned for this day',
-            ),
-          ),
-        for (final activity in planned)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _ActivityTile(
-              activity: activity,
-              done: doneToday.contains(activity.id),
-              onChanged: (value) => ref
-                  .read(routineRepositoryProvider)
-                  .setDone(day, activity.id, value),
-            ),
-          ),
-        const SectionTitle('Logs'),
-        for (final log in yearLogs)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _LogTile(log: log, day: day),
-          ),
-        if (yearLogs.isEmpty)
-          Panel(
-            onTap: () => showLogForm(context, year: day.year),
-            child: Text('Create a log for ${day.year}'),
-          ),
       ],
     );
   }
 }
 
-class _ActivityTile extends StatelessWidget {
-  const _ActivityTile({
+class _LevelBar extends StatelessWidget {
+  const _LevelBar(this.progress);
+
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Row(
+      spacing: 12,
+      children: [
+        Text(
+          'LV ${progress.level}',
+          style: Theme.of(context).textTheme.titleLarge!
+              .copyWith(color: AppColors.gold),
+        ),
+        Expanded(child: PixelBar(progress.xpInLevel / progress.xpForNextLevel)),
+        Text(
+          '${progress.xpInLevel}/${progress.xpForNextLevel} XP',
+          style: quietStyle.copyWith(color: AppColors.text),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Fire extends StatelessWidget {
+  const _Fire(this.progress);
+
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 12,
+    children: [
+      const Sprite('fire', size: 48),
+      Flexible(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              progress.fire.current == 1
+                  ? '1 day'
+                  : '${progress.fire.current} days',
+              style: Theme.of(context).textTheme.titleLarge!
+                  .copyWith(color: AppColors.gold),
+            ),
+            Text(
+              progress.fedToday
+                  ? 'The fire is burning'
+                  : progress.fire.current == 0
+                  ? 'Do half your quests to light it'
+                  : 'Do half your quests to keep it lit',
+              style: quietStyle,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _QuestTile extends StatelessWidget {
+  const _QuestTile({
     required this.activity,
+    required this.streak,
     required this.done,
     required this.onChanged,
   });
 
   final Activity activity;
+  final int streak;
   final bool done;
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.card,
-    borderRadius: BorderRadius.circular(14),
-    clipBehavior: Clip.antiAlias,
-    child: CheckboxListTile(
-      value: done,
-      onChanged: (value) => onChanged(value ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
-      title: Text(
-        activity.name,
-        style: TextStyle(color: done ? AppColors.quietText : Colors.white),
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      checked: done,
+      child: Panel(
+        onTap: () => onChanged(!done),
+        child: Row(
+          spacing: 14,
+          children: [
+            Swatch(
+              color: done ? AppColors.green : null,
+              child: done
+                  ? const PixelIcon(
+                      'check',
+                      size: 18,
+                      color: AppColors.background,
+                    )
+                  : null,
+            ),
+            Expanded(
+              child: Text(
+                activity.name,
+                style: TextStyle(color: done ? AppColors.quietText : null),
+              ),
+            ),
+            if (streak > 1) Text('$streak in a row', style: quietStyle),
+            Text(
+              '+$xpPerActivity',
+              style: quietStyle.copyWith(
+                color: done ? AppColors.green : AppColors.gold,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -167,24 +277,14 @@ class _LogTile extends ConsumerWidget {
         children: [
           Semantics(
             label: color == null ? 'No color yet' : null,
-            child: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: color == null ? AppColors.emptyDay : hexColor(color),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: AppColors.outline),
-              ),
-            ),
+            child: Swatch(color: color == null ? null : hexColor(color)),
           ),
           const SizedBox(width: 14),
           Expanded(child: Text(log.title)),
           if (entry.hasText)
-            const Icon(
-              Icons.notes,
-              size: 18,
-              color: AppColors.quietText,
-              semanticLabel: 'Has a note',
+            Semantics(
+              label: 'Has a note',
+              child: const PixelIcon('note', color: AppColors.quietText),
             ),
         ],
       ),

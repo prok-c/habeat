@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
 import '../core/palette.dart';
+import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import 'day_editor.dart';
@@ -42,19 +43,18 @@ class _YearScreenState extends ConsumerState<YearScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(log.title, style: const TextStyle(fontSize: 26)),
+            Text(log.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
               '${log.year}  ·  ${page + 1}/${logs.length}',
-              style: const TextStyle(fontSize: 12, color: AppColors.quietText),
+              style: quietStyle,
             ),
           ],
         ),
-        toolbarHeight: 72,
         actions: [
           IconButton(
             tooltip: 'New log',
             onPressed: () => showLogForm(context, year: log.year),
-            icon: const Icon(Icons.add),
+            icon: const PixelIcon('add'),
           ),
         ],
       ),
@@ -90,8 +90,9 @@ class _YearGrid extends ConsumerWidget {
           30.0,
         );
         TextStyle label(bool current) => TextStyle(
-          fontSize: 11,
-          color: current ? AppColors.danger : AppColors.quietText,
+          fontSize: 16,
+          height: 1,
+          color: current ? AppColors.gold : AppColors.quietText,
         );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(12, 0, 24, 16),
@@ -197,25 +198,19 @@ class _DaySquare extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: background,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: day == today
-                  ? Colors.white
-                  : color == null
-                  ? background
-                  : AppColors.outline,
-            ),
+            border: day == today
+                ? Border.all(color: AppColors.gold, width: 3)
+                : background == Colors.black
+                ? Border.all(color: AppColors.outline)
+                : null,
           ),
           child: entry.hasText
               ? Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: background.computeLuminance() > 0.3
-                        ? Colors.black
-                        : Colors.white,
-                  ),
+                  width: 6,
+                  height: 6,
+                  color: background.computeLuminance() > 0.2
+                      ? AppColors.background
+                      : Colors.white,
                 )
               : null,
         ),

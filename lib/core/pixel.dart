@@ -1,0 +1,257 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+
+/// A box with one square notched out of each corner.
+class PixelBorder extends OutlinedBorder {
+  const PixelBorder({super.side, this.notch = 4});
+
+  final double notch;
+
+  Path _path(Rect r) => Path()
+    ..addPolygon([
+      Offset(r.left + notch, r.top),
+      Offset(r.right - notch, r.top),
+      Offset(r.right - notch, r.top + notch),
+      Offset(r.right, r.top + notch),
+      Offset(r.right, r.bottom - notch),
+      Offset(r.right - notch, r.bottom - notch),
+      Offset(r.right - notch, r.bottom),
+      Offset(r.left + notch, r.bottom),
+      Offset(r.left + notch, r.bottom - notch),
+      Offset(r.left, r.bottom - notch),
+      Offset(r.left, r.top + notch),
+      Offset(r.left + notch, r.top + notch),
+    ], true);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.width));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addPath(getOuterPath(rect), Offset.zero)
+        ..addPath(getInnerPath(rect), Offset.zero),
+      Paint()..color = side.color,
+    );
+  }
+
+  @override
+  PixelBorder copyWith({BorderSide? side}) =>
+      PixelBorder(side: side ?? this.side, notch: notch);
+
+  @override
+  PixelBorder scale(double t) =>
+      PixelBorder(side: side.scale(t), notch: notch * t);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PixelBorder && other.side == side && other.notch == notch;
+
+  @override
+  int get hashCode => Object.hash(side, notch);
+}
+
+/// A picture drawn pixel by pixel, scaled up without smoothing.
+class Sprite extends StatelessWidget {
+  const Sprite(this.name, {super.key, required this.size, this.color});
+
+  final String name;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/sprites/$name.png',
+    width: size,
+    height: size,
+    fit: BoxFit.fill,
+    color: color,
+    filterQuality: FilterQuality.none,
+    excludeFromSemantics: true,
+  );
+}
+
+/// A 12 by 12 icon that takes its color from the button or bar it is in.
+class PixelIcon extends StatelessWidget {
+  const PixelIcon(
+    this.name, {
+    super.key,
+    this.size = 24,
+    this.color,
+    this.flipped = false,
+  });
+
+  final String name;
+  final double size;
+  final Color? color;
+  final bool flipped;
+
+  @override
+  Widget build(BuildContext context) => Transform.flip(
+    flipX: flipped,
+    child: Sprite(
+      'icon_$name',
+      size: size,
+      color: color ?? IconTheme.of(context).color,
+    ),
+  );
+}
+
+/// The panel used for every row and box.
+class Panel extends StatelessWidget {
+  const Panel({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    shape: const PixelBorder(),
+    clipBehavior: Clip.hardEdge,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+/// A small square of color, or an empty one.
+class Swatch extends StatelessWidget {
+  const Swatch({
+    super.key,
+    this.color,
+    this.size = 28,
+    this.selected = false,
+    this.child,
+  });
+
+  final Color? color;
+  final double size;
+  final bool selected;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: ShapeDecoration(
+      color: color ?? AppColors.background,
+      shape: PixelBorder(
+        notch: 3,
+        side: BorderSide(
+          width: 3,
+          color: selected
+              ? Colors.white
+              : color == null || color == Colors.black
+              ? AppColors.outline
+              : color!,
+        ),
+      ),
+    ),
+    child: child,
+  );
+}
+
+/// How full something is, from 0 to 1.
+class PixelBar extends StatelessWidget {
+  const PixelBar(this.value, {super.key, this.color = AppColors.gold});
+
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 18,
+    padding: const EdgeInsets.all(3),
+    decoration: const ShapeDecoration(
+      color: AppColors.background,
+      shape: PixelBorder(
+        notch: 3,
+        side: BorderSide(width: 3, color: AppColors.outline),
+      ),
+    ),
+    child: TweenAnimationBuilder(
+      tween: Tween(end: value.clamp(0.0, 1.0)),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 400),
+      builder: (_, value, _) => Align(
+        alignment: Alignment.centerLeft,
+        child: FractionallySizedBox(
+          widthFactor: value,
+          heightFactor: 1,
+          child: ColoredBox(color: color),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The campsite at the top of a screen, reaching under the status bar.
+class CampScene extends StatelessWidget {
+  const CampScene({super.key, required this.child});
+
+  /// Shown over the sky.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFF2A2140),
+    child: SafeArea(
+      bottom: false,
+      child: Stack(
+        children: [
+          const AspectRatio(
+            aspectRatio: 130 / 72,
+            child: Image(
+              image: AssetImage('assets/sprites/scene.png'),
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.none,
+              excludeFromSemantics: true,
+            ),
+          ),
+          Positioned(left: 20, right: 20, top: 12, child: child),
+        ],
+      ),
+    ),
+  );
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, this.trailing});
+
+  final String text;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+          ),
+        ),
+        if (trailing case final trailing?) Text(trailing, style: quietStyle),
+      ],
+    ),
+  );
+}

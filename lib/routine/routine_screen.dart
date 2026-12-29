@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
+import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import 'routine_models.dart';
@@ -28,15 +29,15 @@ class RoutineScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       children: [
-        const Text(
+        Text(
           'Routine',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 32),
+          style: Theme.of(context).textTheme.headlineLarge,
         ),
         const Text(
           'Changes apply from today',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.quietText),
+          style: quietStyle,
         ),
         const SizedBox(height: 24),
         for (var weekday = 1; weekday <= 7; weekday++)
@@ -54,8 +55,8 @@ class RoutineScreen extends ConsumerWidget {
                           weekdayNames[weekday - 1],
                           style: TextStyle(
                             color: weekday == today.weekday
-                                ? AppColors.create
-                                : Colors.white,
+                                ? AppColors.gold
+                                : null,
                           ),
                         ),
                       ),
@@ -65,7 +66,7 @@ class RoutineScreen extends ConsumerWidget {
                           context: context,
                           builder: (_) => _AddActivity(weekday: weekday),
                         ),
-                        icon: const Icon(Icons.add),
+                        icon: const PixelIcon('add'),
                       ),
                     ],
                   ),
@@ -76,6 +77,7 @@ class RoutineScreen extends ConsumerWidget {
                         if (activities[id] case final activity?)
                           InputChip(
                             label: Text(activity.name),
+                            deleteIcon: const PixelIcon('close', size: 12),
                             deleteButtonTooltipMessage:
                                 'Remove ${activity.name}',
                             onDeleted: () => save(
@@ -178,11 +180,11 @@ class _AddActivityState extends ConsumerState<_AddActivity> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel', style: TextStyle(color: Colors.white)),
+          child: const Text('Cancel'),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => _add(_name.text),
-          child: const Text('Add', style: TextStyle(color: AppColors.create)),
+          child: const Text('Add'),
         ),
       ],
     );

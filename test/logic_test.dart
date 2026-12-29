@@ -86,8 +86,13 @@ void main() {
       'logs/ab': {},
       'logs/ab/days/2027-01-04': {},
     });
-    await LogRepository(store).deleteLog('a');
-    expect(store.docs.keys, ['logs/ab', 'logs/ab/days/2027-01-04']);
+    await LogRepository(store).deleteLog('a', loggedDays: 1);
+    expect(store.docs.keys, [
+      'logs/ab',
+      'logs/ab/days/2027-01-04',
+      'profile/score',
+    ]);
+    expect(await LogRepository(store).watchDeletedDays().first, 1);
   });
 
   group('file store', () {

@@ -4,11 +4,14 @@ import 'package:habeat/app.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/providers.dart';
+import 'package:habeat/saves/save_repository.dart';
+import 'package:habeat/saves/save_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
+  late MemorySaveStorage saves;
 
   Future<MemoryDocStore> open(
     WidgetTester tester, [
@@ -19,11 +22,13 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = MemoryDocStore(docs);
+    saves = MemorySaveStorage();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           docStoreProvider.overrideWithValue(store),
           todayProvider.overrideWithValue(today),
+          saveStorageProvider.overrideWithValue(saves),
         ],
         child: const HabeatApp(),
       ),
@@ -38,6 +43,7 @@ void main() {
 
   testWidgets('a routine can be set up and ticked off', (tester) async {
     final store = await open(tester);
+    await tester.ensureVisible(find.text('Set up your weekly routine'));
     await tester.tap(find.text('Set up your weekly routine'));
     await tester.pumpAndSettle();
 
@@ -57,14 +63,15 @@ void main() {
 
     await tester.tap(find.text('Today'));
     await tester.pumpAndSettle();
-    expect(find.text('Routine  0/1'), findsOneWidget);
+    expect(find.text('0 of 1'), findsOneWidget);
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
-    expect(find.text('Routine  1/1'), findsOneWidget);
+    expect(find.text('1 of 1'), findsOneWidget);
   });
 
   testWidgets('today can be colored in two taps', (tester) async {
     final store = await open(tester, {...study});
+    await tester.ensureVisible(find.text('Study'));
     await tester.tap(find.text('Study'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('color-5EAD42')));
@@ -76,6 +83,7 @@ void main() {
     tester,
   ) async {
     final store = await open(tester, {...study});
+    await tester.ensureVisible(find.text('Study'));
     await tester.tap(find.text('Study'));
     await tester.pumpAndSettle();
     final note = find.widgetWithText(TextField, 'Notes');
@@ -96,7 +104,7 @@ void main() {
     final store = await open(tester);
     await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.bySemanticsLabel('New log'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
@@ -124,11 +132,70 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep'));
     await tester.pumpAndSettle();
-    expect(store.docs, isNotEmpty);
+    expect(store.docs.keys.any((k) => k.startsWith('logs/')), isTrue);
     await tester.tap(find.byTooltip('Delete Mood'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
+    // Reading a stream's first value finishes outside the test's fake clock.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(store.docs.keys, ['profile/score']);
+  });
+
+  testWidgets('a manual save brings back what was deleted', (tester) async {
+    final store = await open(tester, {
+      ...study,
+      'logs/a/days/2027-01-03': {'color': '5EAD42'},
+    });
+    // Opening the app with something in it autosaves.
+    expect(saves.saves.keys, ['auto-2027-01-04']);
+
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save now'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Before');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Before'), findsOneWidget);
+
+    await store.delete('logs/a');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Load').first);
+    await tester.pumpAndSettle();
     expect(store.docs, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Load').last);
+    await tester.pumpAndSettle();
+    expect(store.docs.keys, ['logs/a', 'logs/a/days/2027-01-03']);
+    expect(saves.saves.keys, contains(beforeLoadId));
+  });
+
+  testWidgets('every screen fits a small phone with large text', (
+    tester,
+  ) async {
+    await open(tester, {
+      ...study,
+      'activities/x': {'name': 'Wildlife photography / rest at home'},
+      'routines/2027-01-01': {
+        'days': {
+          '1': ['x'],
+        },
+      },
+    });
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final tab in ['Logs', 'Routine', 'Camp', 'Today']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    await tester.scrollUntilVisible(find.text('Study'), 100);
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

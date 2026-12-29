@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/theme.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
 
@@ -90,14 +89,11 @@ class _LogFormState extends ConsumerState<_LogForm> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel', style: TextStyle(color: Colors.white)),
+        child: const Text('Cancel'),
       ),
-      TextButton(
+      FilledButton(
         onPressed: _save,
-        child: Text(
-          widget.existing == null ? 'Create' : 'Save',
-          style: const TextStyle(color: AppColors.create),
-        ),
+        child: Text(widget.existing == null ? 'Create' : 'Save'),
       ),
     ],
   );
