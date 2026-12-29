@@ -68,9 +68,10 @@ Progress computeProgress({
   required Map<String, Set<String>> done,
   required int loggedDays,
   required DateTime today,
+  int focusXp = 0,
 }) {
   final ticks = done.values.fold(0, (sum, ids) => sum + ids.length);
-  final xp = ticks * xpPerActivity + loggedDays * xpPerLoggedDay;
+  final xp = ticks * xpPerActivity + loggedDays * xpPerLoggedDay + focusXp;
   final sorted = [...routines]..sort((a, b) => a.start.compareTo(b.start));
   if (sorted.isEmpty) return Progress(xp: xp);
 

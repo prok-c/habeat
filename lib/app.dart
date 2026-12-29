@@ -8,6 +8,8 @@ import 'camp/camp_screen.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
 import 'core/today.dart';
+import 'focus/focus_keeper.dart';
+import 'focus/focus_screen.dart';
 import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'logs/logs_screen.dart';
@@ -39,11 +41,13 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   var _tab = 0;
+  String? _focusActivity;
   DateTime? _autosavedOn;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (now == null) return;
       _autosave(now);
@@ -84,9 +88,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: switch (_tab) {
-      0 => TodayScreen(onEditRoutine: () => setState(() => _tab = 2)),
-      1 => const SafeArea(child: LogsScreen()),
-      2 => const SafeArea(child: RoutineScreen()),
+      0 => TodayScreen(
+        onEditRoutine: () => setState(() => _tab = 3),
+        onFocus: (activityId) => setState(() {
+          _focusActivity = activityId;
+          _tab = 1;
+        }),
+      ),
+      1 => SafeArea(
+        child: FocusScreen(
+          activityId: _focusActivity,
+          onActivityChanged: (id) => setState(() => _focusActivity = id),
+        ),
+      ),
+      2 => const SafeArea(child: LogsScreen()),
+      3 => const SafeArea(child: RoutineScreen()),
       _ => const CampScreen(),
     },
     bottomNavigationBar: NavigationBar(
@@ -94,6 +110,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       onDestinationSelected: (tab) => setState(() => _tab = tab),
       destinations: const [
         NavigationDestination(icon: PixelIcon('today'), label: 'Today'),
+        NavigationDestination(icon: PixelIcon('focus'), label: 'Focus'),
         NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
         NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
         NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),

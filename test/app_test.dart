@@ -4,14 +4,27 @@ import 'package:habeat/app.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/providers.dart';
+import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/saves/save_repository.dart';
 import 'package:habeat/saves/save_storage.dart';
 import 'package:material_ui/material_ui.dart';
+
+class _FakeAlerts implements FocusAlerts {
+  List<FocusAlert> upcoming = [];
+
+  @override
+  Future<bool> allow() async => true;
+
+  @override
+  Future<void> schedule(List<FocusAlert> alerts) async => upcoming = alerts;
+}
 
 void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
   late MemorySaveStorage saves;
+  late _FakeAlerts alerts;
 
   Future<MemoryDocStore> open(
     WidgetTester tester, [
@@ -23,12 +36,20 @@ void main() {
     addTearDown(tester.view.reset);
     final store = MemoryDocStore(docs);
     saves = MemorySaveStorage();
+    alerts = _FakeAlerts();
+    // Nine in the morning, moving on as the test pumps.
+    final opened = tester.binding.clock.now();
+    DateTime now() => today
+        .add(const Duration(hours: 9))
+        .add(tester.binding.clock.now().difference(opened));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           docStoreProvider.overrideWithValue(store),
           todayProvider.overrideWithValue(today),
           saveStorageProvider.overrideWithValue(saves),
+          focusAlertsProvider.overrideWithValue(alerts),
+          nowProvider.overrideWithValue(now),
         ],
         child: const HabeatApp(),
       ),
@@ -173,6 +194,110 @@ void main() {
     expect(saves.saves.keys, contains(beforeLoadId));
   });
 
+  testWidgets('a session started from a quest counts and earns XP', (
+    tester,
+  ) async {
+    final store = await open(tester, {
+      'activities/gym': {'name': 'Gym'},
+      'routines/2027-01-01': {
+        'days': {
+          '1': ['gym'],
+        },
+      },
+    });
+    await tester.ensureVisible(find.byTooltip('Focus on Gym'));
+    await tester.tap(find.byTooltip('Focus on Gym'));
+    await tester.pumpAndSettle();
+    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('+2 XP a session'), findsOneWidget);
+
+    // Make it 50 + 6.
+    await tester.tap(find.text('25 min'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '181');
+    await tester.tap(find.text('Set'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter 1 to 180'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.tap(find.text('Set'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Longer break'));
+    await tester.pumpAndSettle();
+    expect(find.text('+4 XP a session'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Start'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(alerts.upcoming.map((alert) => alert.title), [
+      'Focus done',
+      'Break over',
+    ]);
+
+    // Paused time doesn't count, and nothing rings meanwhile.
+    await tester.pump(const Duration(minutes: 20));
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(alerts.upcoming, isEmpty);
+    await tester.pump(const Duration(hours: 2));
+    expect(find.text('Paused'), findsOneWidget);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 29));
+    expect(find.text('0 sessions'), findsNWidgets(2));
+
+    // It counts from another screen too.
+    await tester.tap(find.text('Today').last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('4/100 XP'), findsOneWidget);
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Break. You earned 4 XP'), findsOneWidget);
+    expect(find.text('1 session'), findsNWidgets(2));
+
+    await tester.pump(const Duration(minutes: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('1 session'), findsNWidgets(2));
+    expect(store.docs.keys, isNot(contains('timer/current')));
+  });
+
+  testWidgets('giving up a session earns nothing', (tester) async {
+    final store = await open(tester);
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 24));
+    await tester.tap(find.text('Give up'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Give up'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(hours: 1));
+    expect(store.docs.keys.where((k) => k.startsWith('focusDays/')), isEmpty);
+    expect(find.text('0 sessions'), findsNWidgets(2));
+  });
+
+  testWidgets('a session that ended while the app was closed counts once', (
+    tester,
+  ) async {
+    final store = await open(tester, {
+      'timer/current': {
+        'startedAt': today.add(const Duration(hours: 7)).millisecondsSinceEpoch,
+        'focus': 25,
+        'rest': 5,
+        'activityId': null,
+        'pausedAt': null,
+        'paused': 0,
+      },
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('2/100 XP'), findsOneWidget);
+    expect(store.docs.keys, isNot(contains('timer/current')));
+    expect(alerts.upcoming, isEmpty);
+  });
+
   testWidgets('every screen fits a small phone with large text', (
     tester,
   ) async {
@@ -188,12 +313,14 @@ void main() {
     tester.view.physicalSize = const Size(320, 568);
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    for (final tab in ['Logs', 'Routine', 'Camp', 'Today']) {
+    for (final tab in ['Focus', 'Logs', 'Routine', 'Camp', 'Today']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);
     }
     await tester.scrollUntilVisible(find.text('Study'), 100);
+    await tester.ensureVisible(find.text('Study'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Study'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

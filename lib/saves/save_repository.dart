@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/dates.dart';
 import '../data/doc_store.dart';
 import '../data/providers.dart';
+import '../focus/focus_models.dart';
 import '../game/progress.dart';
 import 'save_storage.dart';
 
@@ -83,7 +84,9 @@ class SaveRepository {
           savedAt: DateTime.now(),
           level: progress.level,
           fire: progress.fire.current,
-          docs: await _store.readAll(),
+          // A running timer belongs to the present, so it is never saved.
+          docs: await _store.readAll()
+            ..remove(timerPath),
         ).toJson(),
       );
 
@@ -107,7 +110,8 @@ class SaveRepository {
   /// save of its own first.
   Future<void> load(Save save, Progress current) async {
     await this.save(beforeLoadId, 'Before last load', current);
-    await _store.replaceAll(save.docs);
+    final timer = (await _store.readAll())[timerPath];
+    await _store.replaceAll({...save.docs, timerPath: ?timer});
   }
 }
 

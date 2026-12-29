@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/core/dates.dart';
 import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/game/progress.dart';
 import 'package:habeat/routine/routine_models.dart';
 import 'package:habeat/saves/save_repository.dart';
@@ -129,7 +130,33 @@ void main() {
     expect(progress.arrivedVisitors, ['fox', 'owl']);
   });
 
+  test('focus earns 2 XP for every 25 minutes', () {
+    expect([5, 12, 13, 25, 45, 50, 180].map(xpForFocus), [
+      0,
+      0,
+      1,
+      2,
+      3,
+      4,
+      14,
+    ]);
+  });
+
   group('saves', () {
+    test('a running timer is not saved, and loading leaves it alone', () async {
+      final store = MemoryDocStore({
+        'logs/a': {'title': 'Mood'},
+        timerPath: {'startedAt': 1},
+      });
+      final saves = SaveRepository(store, MemorySaveStorage());
+      await saves.save('slot-1', 'Mine', const Progress(xp: 0));
+      final save = (await saves.list()).single;
+      expect(save.docs.keys, ['logs/a']);
+      await store.merge(timerPath, {'startedAt': 2});
+      await saves.load(save, const Progress(xp: 0));
+      expect(store.docs[timerPath], {'startedAt': 2});
+    });
+
     test('a week of autosaves is kept, one a day', () async {
       final storage = MemorySaveStorage();
       final saves = SaveRepository(

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app.dart';
 import 'data/file_doc_store.dart';
 import 'data/providers.dart';
+import 'focus/focus_alerts.dart';
 import 'saves/save_repository.dart';
 import 'saves/save_storage.dart';
 
@@ -27,6 +28,7 @@ Future<void> main() async {
       overrides: [
         docStoreProvider.overrideWithValue(store),
         saveStorageProvider.overrideWithValue(saves),
+        focusAlertsProvider.overrideWithValue(NotificationAlerts()),
       ],
       child: const HabeatApp(),
     ),

@@ -170,10 +170,18 @@ class Swatch extends StatelessWidget {
 
 /// How full something is, from 0 to 1.
 class PixelBar extends StatelessWidget {
-  const PixelBar(this.value, {super.key, this.color = AppColors.gold});
+  const PixelBar(
+    this.value, {
+    super.key,
+    this.color = AppColors.gold,
+    this.animated = true,
+  });
 
   final double value;
   final Color color;
+
+  /// Off for a bar that moves all the time, which would never stop drawing.
+  final bool animated;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -188,7 +196,7 @@ class PixelBar extends StatelessWidget {
     ),
     child: TweenAnimationBuilder(
       tween: Tween(end: value.clamp(0.0, 1.0)),
-      duration: MediaQuery.disableAnimationsOf(context)
+      duration: !animated || MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 400),
       builder: (_, value, _) => Align(

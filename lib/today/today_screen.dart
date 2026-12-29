@@ -16,9 +16,16 @@ import '../routine/routine_repository.dart';
 
 /// Opens on today. The arrows reach earlier days, to fill in what was missed.
 class TodayScreen extends ConsumerStatefulWidget {
-  const TodayScreen({super.key, required this.onEditRoutine});
+  const TodayScreen({
+    super.key,
+    required this.onEditRoutine,
+    required this.onFocus,
+  });
 
   final VoidCallback onEditRoutine;
+
+  /// Opens the timer for an activity.
+  final ValueChanged<String> onFocus;
 
   @override
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
@@ -122,6 +129,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     activity: activity,
                     streak: progress.habits[activity.id]?.current ?? 0,
                     done: doneToday.contains(activity.id),
+                    onFocus: _daysAgo == 0
+                        ? () => widget.onFocus(activity.id)
+                        : null,
                     onChanged: (value) => ref
                         .read(routineRepositoryProvider)
                         .setDone(day, activity.id, value),
@@ -214,6 +224,7 @@ class _QuestTile extends StatelessWidget {
     required this.streak,
     required this.done,
     required this.onChanged,
+    required this.onFocus,
   });
 
   final Activity activity;
@@ -221,41 +232,74 @@ class _QuestTile extends StatelessWidget {
   final bool done;
   final ValueChanged<bool> onChanged;
 
+  /// Null on earlier days, when there is nothing left to time.
+  final VoidCallback? onFocus;
+
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      checked: done,
-      child: Panel(
-        onTap: () => onChanged(!done),
-        child: Row(
-          spacing: 14,
-          children: [
-            Swatch(
-              color: done ? AppColors.green : null,
-              child: done
-                  ? const PixelIcon(
-                      'check',
-                      size: 18,
-                      color: AppColors.background,
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: Text(
-                activity.name,
-                style: TextStyle(color: done ? AppColors.quietText : null),
+  Widget build(BuildContext context) => Panel(
+    onTap: () => onChanged(!done),
+    padding: const EdgeInsets.only(left: 16),
+    child: Row(
+      children: [
+        Expanded(
+          child: MergeSemantics(
+            child: Semantics(
+              checked: done,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    spacing: 14,
+                    children: [
+                      Swatch(
+                        color: done ? AppColors.green : null,
+                        child: done
+                            ? const PixelIcon(
+                                'check',
+                                size: 18,
+                                color: AppColors.background,
+                              )
+                            : null,
+                      ),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              activity.name,
+                              style: TextStyle(
+                                color: done ? AppColors.quietText : null,
+                              ),
+                            ),
+                            if (streak > 1)
+                              Text('$streak in a row', style: quietStyle),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '+$xpPerActivity',
+                        style: quietStyle.copyWith(
+                          color: done ? AppColors.green : AppColors.gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            if (streak > 1) Text('$streak in a row', style: quietStyle),
-            Text(
-              '+$xpPerActivity',
-              style: quietStyle.copyWith(
-                color: done ? AppColors.green : AppColors.gold,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        if (onFocus != null)
+          IconButton(
+            tooltip: 'Focus on ${activity.name}',
+            onPressed: onFocus,
+            icon: const PixelIcon('focus', color: AppColors.quietText),
+          )
+        else
+          const SizedBox(width: 16),
+      ],
     ),
   );
 }
