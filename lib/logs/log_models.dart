@@ -2,8 +2,7 @@ import '../data/doc_store.dart';
 
 const maxTitleLength = 40;
 const maxNoteLength = 255;
-const maxTags = 10;
-const maxTagLength = 24;
+const maxScore = 10;
 
 class Log {
   const Log({
@@ -26,20 +25,21 @@ class Log {
 }
 
 class DayEntry {
-  const DayEntry({this.color, this.note = '', this.tags = const []});
+  const DayEntry({this.color, this.score, this.note = ''});
 
   DayEntry.fromDoc(Doc doc)
     : color = doc.fields['color'] as String?,
-      note = doc.fields['note'] as String? ?? '',
-      tags = (doc.fields['tags'] as List? ?? const []).cast<String>();
+      score = doc.fields['score'] as int?,
+      note = doc.fields['note'] as String? ?? '';
 
   static const empty = DayEntry();
 
   /// `RRGGBB`, or null when the day has no color.
   final String? color;
-  final String note;
-  final List<String> tags;
 
-  bool get hasText => note.isNotEmpty || tags.isNotEmpty;
-  bool get isEmpty => color == null && !hasText;
+  /// From 1 to [maxScore], or null when the day has none.
+  final int? score;
+  final String note;
+
+  bool get isEmpty => color == null && score == null && note.isEmpty;
 }

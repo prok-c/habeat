@@ -26,8 +26,8 @@ There is no iPhone version yet.
 - **Focus.** Set a timer with your own focus and break lengths. It tells you when time
   is up, even with the app closed.
 - **Color your year.** Keep a log for anything, such as mood, study or sleep. Give each
-  day a color, and add a note or tags if you like. A small dark square marks the days
-  that have them.
+  day a color, a score out of 10 and a note, or just one of them. A small dark square
+  marks the days that have a note.
 - **Watch your camp grow.** See your level, your streaks and your visitors.
 
 ## How the game works

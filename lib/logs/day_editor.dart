@@ -44,7 +44,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
   late DateTime _day = widget.day;
   final _note = TextEditingController();
   final _hex = TextEditingController();
-  final _tag = TextEditingController();
   String? _hexError;
 
   /// The note as last saved, to tell whether there is anything to save.
@@ -71,7 +70,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
     }
     _note.dispose();
     _hex.dispose();
-    _tag.dispose();
     super.dispose();
   }
 
@@ -79,7 +77,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
     _savedNote = _entry.note;
     _note.text = _savedNote;
     _hex.clear();
-    _tag.clear();
     _hexError = null;
   }
 
@@ -101,13 +98,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
     final hex = normalizeHex(text);
     setState(() => _hexError = hex == null ? 'Use six digits: 5EAD42' : null);
     if (hex != null) _logs.setColor(widget.log.id, _day, hex);
-  }
-
-  void _addTag(List<String> tags) {
-    final tag = _tag.text.trim();
-    _tag.clear();
-    if (tag.isEmpty || tags.contains(tag)) return;
-    _logs.setTags(widget.log.id, _day, [...tags, tag]);
   }
 
   void _clearDay() {
@@ -176,7 +166,9 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                   const SizedBox(height: 8),
                   _colorPanel(entry),
                   const SizedBox(height: 12),
-                  _notePanel(entry),
+                  _scorePanel(entry),
+                  const SizedBox(height: 12),
+                  _notePanel(),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -257,7 +249,41 @@ class _DayEditorState extends ConsumerState<DayEditor> {
     ),
   );
 
-  Widget _notePanel(DayEntry entry) => Panel(
+  Widget _scorePanel(DayEntry entry) => Panel(
+    child: Column(
+      spacing: 8,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Score'),
+            Text('${entry.score ?? '-'}/$maxScore', style: quietStyle),
+          ],
+        ),
+        // Two rows, so that each number is wide enough to tap.
+        for (final first in const [1, maxScore ~/ 2 + 1])
+          Row(
+            spacing: 8,
+            children: [
+              for (var score = first; score < first + maxScore ~/ 2; score++)
+                Expanded(
+                  child: _ScoreButton(
+                    score,
+                    selected: score == entry.score,
+                    onTap: () => _logs.setScore(
+                      widget.log.id,
+                      _day,
+                      score == entry.score ? null : score,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+
+  Widget _notePanel() => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -304,37 +330,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
             ],
           ),
         ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final tag in entry.tags)
-              InputChip(
-                label: Text(tag),
-                deleteIcon: const PixelIcon('close', size: 12),
-                deleteButtonTooltipMessage: 'Remove $tag',
-                onDeleted: () => _logs.setTags(
-                  widget.log.id,
-                  _day,
-                  entry.tags.where((other) => other != tag).toList(),
-                ),
-              ),
-          ],
-        ),
-        if (entry.tags.length < maxTags)
-          TextField(
-            controller: _tag,
-            inputFormatters: [_MaxCharacters(maxTagLength)],
-            onSubmitted: (_) => _addTag(entry.tags),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Add a tag',
-              suffixIcon: IconButton(
-                tooltip: 'Add tag',
-                onPressed: () => _addTag(entry.tags),
-                icon: const PixelIcon('add', size: 18),
-              ),
-            ),
-          ),
       ],
     ),
   );
@@ -364,6 +359,42 @@ class _ColorDot extends StatelessWidget {
         height: 44,
         child: Center(
           child: Swatch(color: hexColor(hex), size: 32, selected: selected),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Tapping the chosen score again takes it away.
+class _ScoreButton extends StatelessWidget {
+  const _ScoreButton(this.score, {required this.selected, required this.onTap});
+
+  final int score;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: 'Score $score',
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Material(
+      color: selected ? AppColors.gold : AppColors.emptyDay,
+      shape: const PixelBorder(notch: 3),
+      clipBehavior: Clip.hardEdge,
+      child: InkWell(
+        key: ValueKey('score-$score'),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Text(
+              '$score',
+              style: TextStyle(color: selected ? AppColors.background : null),
+            ),
+          ),
         ),
       ),
     ),

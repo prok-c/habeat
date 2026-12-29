@@ -59,8 +59,9 @@ class LogRepository {
   Future<void> setNote(String logId, DateTime day, String note) =>
       _saveDay(logId, day, {'note': note});
 
-  Future<void> setTags(String logId, DateTime day, List<String> tags) =>
-      _saveDay(logId, day, {'tags': tags});
+  /// Null takes the score away.
+  Future<void> setScore(String logId, DateTime day, int? score) =>
+      _saveDay(logId, day, {'score': score});
 
   Future<void> clearDay(String logId, DateTime day) =>
       _store.delete(_dayPath(logId, day));

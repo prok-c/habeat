@@ -339,7 +339,12 @@ class _LogTile extends ConsumerWidget {
           ),
           const SizedBox(width: 14),
           Expanded(child: Text(log.title)),
-          if (entry.hasText)
+          if (entry.score case final score?)
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Text('$score/$maxScore', style: quietStyle),
+            ),
+          if (entry.note.isNotEmpty)
             Semantics(
               label: 'Has a note',
               child: const PixelIcon('note', color: AppColors.quietText),

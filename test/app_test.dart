@@ -115,6 +115,27 @@ void main() {
     expect(store.docs['logs/a/days/2027-01-04']?['color'], '5EAD42');
   });
 
+  testWidgets('a day can be scored, and the score taken away', (tester) async {
+    final store = await open(tester, study);
+    await tester.ensureVisible(find.text('Study'));
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('score-8')));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']!['score'], 8);
+    expect(find.text('+5 XP'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('8/10'), findsOneWidget);
+
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('score-8')));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']!['score'], isNull);
+    expect(find.text('+5 XP'), findsNothing);
+  });
+
   testWidgets('an unsaved note is kept on close and on changing day', (
     tester,
   ) async {

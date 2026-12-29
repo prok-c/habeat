@@ -12,6 +12,7 @@ const records = {
   'logs/a': { title: 'Study', year: 2027, position: 1 },
   'logs/a/days/2027-01-04': {
     color: '5EAD42',
+    score: 10,
     note: 'n'.repeat(2000),
     tags: Array(10).fill('t'),
     updatedAt: '2027-01-04T09:00:00Z',
@@ -69,6 +70,10 @@ test('oversized and unknown data is refused', async () => {
   const day = doc(me, 'users/me/logs/a/days/2027-01-04');
   await assertFails(setDoc(day, { note: 'n'.repeat(2001) }));
   await assertFails(setDoc(day, { tags: Array(11).fill('t') }));
+  for (const score of [0, 11, 7.5, '7']) {
+    await assertFails(setDoc(day, { score }));
+  }
+  await assertSucceeds(setDoc(day, { score: null }));
   await assertFails(setDoc(day, { extra: 1 }));
   await assertFails(setDoc(doc(me, 'users/me/logs/a'), { title: 't'.repeat(101) }));
   await assertFails(setDoc(doc(me, 'users/me/elsewhere/a'), { a: 1 }));
