@@ -124,5 +124,18 @@ void main() {
       expect(kept.readAsStringSync(), '{"logs/a": {"ti');
       expect((await FileDocStore.open(file)).docs.keys, ['logs/b']);
     });
+
+    test('a damaged file is replaced by the last saved copy', () async {
+      final store = await FileDocStore.open(file);
+      await store.merge('logs/a', {'title': 'a'});
+      await store.save();
+      await store.merge('logs/b', {'title': 'b'});
+      file.writeAsStringSync('{"logs/a": {"ti');
+      final recovered = await FileDocStore.open(file);
+      expect(recovered.docs.keys, ['logs/a']);
+      await recovered.merge('logs/c', {'title': 'c'});
+      final reopened = await FileDocStore.open(file);
+      expect(reopened.docs.keys, ['logs/a', 'logs/c']);
+    });
   });
 }

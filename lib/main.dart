@@ -6,12 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'account/account.dart';
+import 'account/firebase_cloud.dart';
 import 'app.dart';
 import 'data/file_doc_store.dart';
-import 'data/providers.dart';
 import 'focus/focus_alerts.dart';
-import 'saves/save_repository.dart';
-import 'saves/save_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,12 +21,12 @@ Future<void> main() async {
   });
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
-  final saves = FileSaveStorage(Directory('${folder.path}/saves'));
+  final cloud = await FirebaseCloud.start();
   runApp(
     ProviderScope(
       overrides: [
-        docStoreProvider.overrideWithValue(store),
-        saveStorageProvider.overrideWithValue(saves),
+        localStoreProvider.overrideWithValue(store),
+        cloudProvider.overrideWithValue(cloud),
         focusAlertsProvider.overrideWithValue(NotificationAlerts()),
       ],
       child: const HabeatApp(),

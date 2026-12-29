@@ -25,11 +25,9 @@ abstract interface class DocStore {
   /// Deletes the record and everything stored under it.
   Future<void> delete(String path);
 
-  /// A copy of every record, by path.
-  Future<Map<String, Fields>> readAll();
-
-  /// Swaps all records for [docs].
-  Future<void> replaceAll(Map<String, Fields> docs);
+  /// Makes sure everything is safely stored. Changes are already stored as
+  /// they are made, so this is a second line of defense.
+  Future<void> save();
 }
 
 String newId() {
@@ -39,13 +37,20 @@ String newId() {
   return List.generate(20, (_) => chars[random.nextInt(chars.length)]).join();
 }
 
-class MemoryDocStore implements DocStore {
+/// A store on this phone only, which can hand over its records.
+abstract interface class LocalDocStore implements DocStore {
+  Map<String, Fields> get docs;
+  Future<void> clear();
+}
+
+class MemoryDocStore implements LocalDocStore {
   MemoryDocStore([Map<String, Fields>? docs]) : docs = docs ?? {};
 
+  @override
   final Map<String, Fields> docs;
 
-  /// The path that changed, or null when everything did.
-  final _changes = StreamController<String?>.broadcast(sync: true);
+  /// The path that changed.
+  final _changes = StreamController<String>.broadcast(sync: true);
 
   @override
   Stream<List<Doc>> watch(String collection) {
@@ -58,14 +63,12 @@ class MemoryDocStore implements DocStore {
           Doc(path.substring(prefix.length), Map.unmodifiable(fields)),
     ];
 
-    StreamSubscription<String?>? changes;
+    StreamSubscription<String>? changes;
     late final StreamController<List<Doc>> out;
     out = StreamController(
       onListen: () {
         out.add(read());
-        changes = _changes.stream
-            .where((path) => path == null || inside(path))
-            .listen((_) => out.add(read()));
+        changes = _changes.stream.where(inside).listen((_) => out.add(read()));
       },
       onCancel: () => changes?.cancel(),
     );
@@ -87,17 +90,13 @@ class MemoryDocStore implements DocStore {
   }
 
   @override
-  Future<Map<String, Fields>> readAll() async => {...docs};
+  Future<void> clear() async {
+    docs.clear();
+    await save();
+  }
 
   @override
-  Future<void> replaceAll(Map<String, Fields> docs) async {
-    final copy = {...docs};
-    this.docs
-      ..clear()
-      ..addAll(copy);
-    _changes.add(null);
-    await persist();
-  }
+  Future<void> save() => persist();
 
   /// Called after every change, for stores that outlive the app.
   Future<void> persist() async {}

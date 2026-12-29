@@ -28,12 +28,19 @@ never stored.
 
 ## Saving
 
-Every change is written to the phone at once. The first time the app is opened
-each day it also makes an autosave, and keeps the last seven. There are three
-slots for manual saves. Loading a save first keeps the present as "Before last
-load".
+Every change is written to the phone at once. Every minute, and when the app is
+left, it also refreshes a spare copy and shows "Saving..." and "Saved!" in the
+top right corner. The Save button in Camp does the same on demand. If the main
+file is ever damaged, the app opens the spare copy instead.
 
-Everything is stored on the phone. Cloud sync isn't built yet.
+Without an account everything stays on the phone. Signing in with Google, at the
+bottom of Camp, moves the records to Firestore under that person's own user ID,
+where they sync between phones. Firestore keeps its own copy on the phone, so the
+app still works offline. Signing out clears that copy.
+
+`firebase/firestore.rules` is what keeps people out of each other's records.
+Publish it in the Firebase console after changing it. To test it, with Node and
+Java 25, run `npm ci` and `npm test` in `firebase`.
 
 ## Run it
 
@@ -46,8 +53,10 @@ flutter run
 ```
 
 Each pull request also builds an Android preview, attached to its CI run as
-`habeat-preview-apk`. Previews are signed with a new key every time, so a new
-one can't update an installed one. Uninstalling deletes its data.
+`habeat-preview-apk`. It is signed with the key in the repository secret
+`ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
+one. Without that secret each build gets a throwaway key, and has to replace the
+installed app, which deletes its data.
 
 ## Where things are
 
@@ -55,6 +64,8 @@ one can't update an installed one. Uninstalling deletes its data.
 | --- | --- |
 | `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
 | `lib/game` | The rules for score and streaks |
-| `lib/data` | `DocStore`, the only boundary to storage. Sync will be another implementation of it |
+| `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
+| `lib/account` | Signing in, and the Firebase project's public identifiers |
 | `lib/core` | Dates, theme and the pixel-art widgets |
+| `firebase` | The database rules and their tests |
 | `assets` | Sprites, and the Jersey 10 font with its license |

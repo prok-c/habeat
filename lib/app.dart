@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,14 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'camp/camp_screen.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
-import 'core/today.dart';
 import 'focus/focus_keeper.dart';
 import 'focus/focus_screen.dart';
 import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'logs/logs_screen.dart';
 import 'routine/routine_screen.dart';
-import 'saves/save_repository.dart';
+import 'saves/save_sign.dart';
 import 'today/today_screen.dart';
 
 class HabeatApp extends StatelessWidget {
@@ -25,6 +22,7 @@ class HabeatApp extends StatelessWidget {
     title: 'Habeat',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    builder: (_, child) => SaveSign(child: child!),
     home: const AnnotatedRegion(
       value: SystemUiOverlayStyle.light,
       child: HomeShell(),
@@ -42,31 +40,14 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   var _tab = 0;
   String? _focusActivity;
-  DateTime? _autosavedOn;
 
   @override
   void initState() {
     super.initState();
     ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
-      if (now == null) return;
-      _autosave(now);
-      if (before != null) _celebrate(before, now);
-    }, fireImmediately: true);
-  }
-
-  Future<void> _autosave(Progress progress) async {
-    final today = ref.read(todayProvider);
-    if (_autosavedOn == today) return;
-    _autosavedOn = today;
-    try {
-      await ref.read(saveRepositoryProvider).autosave(today, progress);
-      if (mounted) ref.invalidate(savesProvider);
-    } on Exception catch (error) {
-      // The records themselves are safe. Try again at the next change.
-      debugPrint('Autosave failed: $error');
-      _autosavedOn = null;
-    }
+      if (before != null && now != null) _celebrate(before, now);
+    });
   }
 
   void _celebrate(Progress before, Progress now) {

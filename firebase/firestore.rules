@@ -1,0 +1,68 @@
+rules_version = '2';
+
+// Each person can reach only what is under their own user ID. Any path without
+// a rule here is refused.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function hasOnly(fields) {
+        return request.resource.data.keys().hasOnly(fields);
+      }
+
+      match /logs/{log} {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && hasOnly(['title', 'year', 'position'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 100;
+
+        match /days/{day} {
+          allow read, delete: if mine();
+          allow create, update: if mine()
+            && hasOnly(['color', 'note', 'tags', 'updatedAt'])
+            // The app allows 255 characters, but one emoji can count as several.
+            && request.resource.data.get('note', '').size() <= 2000
+            && request.resource.data.get('tags', []).size() <= 10;
+        }
+      }
+
+      match /activities/{activity} {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 100;
+      }
+
+      match /routines/{start} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && hasOnly(['days']);
+      }
+
+      match /routineDays/{day} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && hasOnly(['done']);
+      }
+
+      match /focusDays/{day} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && hasOnly(['sessions']);
+      }
+
+      match /profile/{part} {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && hasOnly(['deletedDays', 'focus', 'rest']);
+      }
+
+      match /timer/{timer} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && request.resource.data.size() <= 10;
+      }
+    }
+  }
+}
