@@ -37,7 +37,8 @@ jobs:
         run: |
           (umask 077 && printf %s "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/habeat.p12")
           echo "HABEAT_SIGNING_KEY=$RUNNER_TEMP/habeat.p12" >> "$GITHUB_ENV"
-      - run: flutter build apk --release
+      # Android only installs an update whose number is higher.
+      - run: flutter build apk --release --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v7
         with:
           name: habeat-preview-apk
@@ -58,3 +59,25 @@ jobs:
           java-version: 25
       - run: npm ci
       - run: npm test
+
+  # Every change to main becomes a release, so the APK has a direct link.
+  release:
+    if: github.event_name == 'push'
+    needs: [test-and-build, database-rules]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: habeat-preview-apk
+      - run: mv app-release.apk habeat.apk
+      - run: >
+          gh release create "build-$GITHUB_RUN_NUMBER" habeat.apk
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "Habeat build $GITHUB_RUN_NUMBER"
+          --notes "Open habeat.apk on an Android phone to install or update."
+          --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
