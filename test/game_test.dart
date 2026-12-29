@@ -1,13 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/core/dates.dart';
-import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/game/progress.dart';
 import 'package:habeat/routine/routine_models.dart';
-import 'package:habeat/saves/save_repository.dart';
-import 'package:habeat/saves/save_storage.dart';
 
 void main() {
   final start = DateTime(2027, 1, 4); // A Monday.
@@ -140,61 +135,5 @@ void main() {
       4,
       14,
     ]);
-  });
-
-  group('saves', () {
-    test('a running timer is not saved, and loading leaves it alone', () async {
-      final store = MemoryDocStore({
-        'logs/a': {'title': 'Mood'},
-        timerPath: {'startedAt': 1},
-      });
-      final saves = SaveRepository(store, MemorySaveStorage());
-      await saves.save('slot-1', 'Mine', const Progress(xp: 0));
-      final save = (await saves.list()).single;
-      expect(save.docs.keys, ['logs/a']);
-      await store.merge(timerPath, {'startedAt': 2});
-      await saves.load(save, const Progress(xp: 0));
-      expect(store.docs[timerPath], {'startedAt': 2});
-    });
-
-    test('a week of autosaves is kept, one a day', () async {
-      final storage = MemorySaveStorage();
-      final saves = SaveRepository(
-        MemoryDocStore({
-          'logs/a': {'title': 'Mood'},
-        }),
-        storage,
-      );
-      await saves.save('slot-1', 'Mine', const Progress(xp: 0));
-      for (var i = 0; i < 9; i++) {
-        await saves.autosave(addDays(start, i), const Progress(xp: 0));
-        await saves.autosave(addDays(start, i), const Progress(xp: 0));
-      }
-      expect(storage.saves.keys, [
-        'slot-1',
-        for (var i = 2; i < 9; i++) 'auto-${dateKey(addDays(start, i))}',
-      ]);
-    });
-
-    test('saves survive on disk, and a damaged one is skipped', () async {
-      final folder = Directory.systemTemp.createTempSync('habeat');
-      addTearDown(() => folder.deleteSync(recursive: true));
-      final store = MemoryDocStore({
-        'logs/a': {'title': 'Mood', 'year': 2027},
-      });
-      final storage = FileSaveStorage(Directory('${folder.path}/saves'));
-      final saves = SaveRepository(store, storage);
-      expect(await saves.list(), isEmpty);
-      await saves.save('slot-1', 'Mine', const Progress(xp: 350));
-      await storage.write('slot-2', '{"name": "Half');
-
-      final list = await SaveRepository(store, storage).list();
-      expect(list.map((save) => (save.name, save.level)), [('Mine', 3)]);
-      await store.delete('logs/a');
-      await saves.load(list.single, const Progress(xp: 0));
-      expect(store.docs, {
-        'logs/a': {'title': 'Mood', 'year': 2027},
-      });
-    });
   });
 }

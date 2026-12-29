@@ -8,7 +8,7 @@ import '../game/progress.dart';
 import '../game/progress_provider.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
-import '../saves/saves_screen.dart';
+import '../saves/saver.dart';
 
 /// The score: level, fire, habit streaks and the animals that have come.
 class CampScreen extends ConsumerWidget {
@@ -35,10 +35,7 @@ class CampScreen extends ConsumerWidget {
             children: [
               Expanded(child: Text('Camp', style: text.headlineLarge)),
               FilledButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => const SavesScreen()),
-                ),
+                onPressed: ref.read(saverProvider.notifier).save,
                 child: const Text('Save'),
               ),
             ],

@@ -28,10 +28,10 @@ never stored.
 
 ## Saving
 
-Every change is written to the phone at once. The first time the app is opened
-each day it also makes an autosave, and keeps the last seven. There are three
-slots for manual saves. Loading a save first keeps the present as "Before last
-load".
+Every change is written to the phone at once. Every minute, and when the app is
+left, it also refreshes a spare copy and shows "Saving..." and "Saved!" in the
+top right corner. The Save button in Camp does the same on demand. If the main
+file is ever damaged, the app opens the spare copy instead.
 
 Everything is stored on the phone. Cloud sync isn't built yet.
 

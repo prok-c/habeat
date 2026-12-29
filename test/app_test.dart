@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/app.dart';
@@ -6,8 +8,6 @@ import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/providers.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
-import 'package:habeat/saves/save_repository.dart';
-import 'package:habeat/saves/save_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeAlerts implements FocusAlerts {
@@ -20,13 +20,25 @@ class _FakeAlerts implements FocusAlerts {
   Future<void> schedule(List<FocusAlert> alerts) async => upcoming = alerts;
 }
 
+class _CountingStore extends MemoryDocStore {
+  _CountingStore(super.docs);
+
+  var saves = 0;
+  var full = false;
+
+  @override
+  Future<void> save() async {
+    if (full) throw const FileSystemException('No space left');
+    saves++;
+  }
+}
+
 void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
-  late MemorySaveStorage saves;
   late _FakeAlerts alerts;
 
-  Future<MemoryDocStore> open(
+  Future<_CountingStore> open(
     WidgetTester tester, [
     Map<String, Fields>? docs,
   ]) async {
@@ -34,8 +46,7 @@ void main() {
       ..physicalSize = const Size(393, 852)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = MemoryDocStore(docs);
-    saves = MemorySaveStorage();
+    final store = _CountingStore(docs);
     alerts = _FakeAlerts();
     // Nine in the morning, moving on as the test pumps.
     final opened = tester.binding.clock.now();
@@ -47,7 +58,6 @@ void main() {
         overrides: [
           docStoreProvider.overrideWithValue(store),
           todayProvider.overrideWithValue(today),
-          saveStorageProvider.overrideWithValue(saves),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),
         ],
@@ -164,34 +174,67 @@ void main() {
     expect(store.docs.keys, ['profile/score']);
   });
 
-  testWidgets('a manual save brings back what was deleted', (tester) async {
-    final store = await open(tester, {
-      ...study,
-      'logs/a/days/2027-01-03': {'color': '5EAD42'},
-    });
-    // Opening the app with something in it autosaves.
-    expect(saves.saves.keys, ['auto-2027-01-04']);
+  testWidgets('it saves every minute and on tapping Save, and says so', (
+    tester,
+  ) async {
+    final store = await open(tester, study);
+    await tester.pump(const Duration(seconds: 58));
+    expect(store.saves, 0);
+    expect(find.text('Saving...'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(store.saves, 1);
+    await tester.pump();
+    expect(find.text('Saving...'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Saved!'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Saved!'), findsNothing);
 
     await tester.tap(find.text('Camp'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save now'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Before');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Before'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('Saving...'), findsOneWidget);
+    expect(store.saves, 2);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
 
-    await store.delete('logs/a');
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Load').first);
-    await tester.pumpAndSettle();
-    expect(store.docs, isEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, 'Load').last);
-    await tester.pumpAndSettle();
-    expect(store.docs.keys, ['logs/a', 'logs/a/days/2027-01-03']);
-    expect(saves.saves.keys, contains(beforeLoadId));
+    // A failure stays up until a save works.
+    store.full = true;
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Not saved'), findsOneWidget);
+    store.full = false;
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Saved!'), findsOneWidget);
+  });
+
+  testWidgets('it saves when the app is left, then waits until it is back', (
+    tester,
+  ) async {
+    final store = await open(tester, study);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(minutes: 5));
+    expect(store.saves, 1);
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(minutes: 1));
+    expect(store.saves, 2);
   });
 
   testWidgets('a session started from a quest counts and earns XP', (
