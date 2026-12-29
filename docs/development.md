@@ -1,0 +1,51 @@
+# Development
+
+Habeat is a Flutter app, for Android first and iPhone later.
+
+## Run it
+
+Install [Flutter](https://docs.flutter.dev/get-started/install) 3.50.4, then:
+
+```
+flutter pub get
+flutter test
+flutter run
+```
+
+## Where things are
+
+| Folder | Holds |
+| --- | --- |
+| `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
+| `lib/game` | The rules for score and streaks |
+| `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
+| `lib/account` | Signing in, and the Firebase project's public identifiers |
+| `lib/core` | Dates, theme and the pixel-art widgets |
+| `firebase` | The database rules and their tests |
+| `assets` | Sprites, and the Jersey 10 font with its license |
+
+The score is worked out from the records each time (`lib/game/progress.dart`),
+never stored.
+
+## Storage
+
+Without an account, records live in one file on the phone. Every change is written
+at once. Each save also refreshes a spare copy, which the app opens if the main
+file is ever damaged.
+
+Signing in moves the records to Firestore, under that person's own user ID.
+Firestore keeps its own copy on the phone, so the app still works offline.
+
+`firebase/firestore.rules` is what keeps people out of each other's records.
+Publish it in the Firebase console after changing it. To test it, with Node and
+Java 25, run `npm ci` and `npm test` in `firebase`.
+
+## Builds
+
+Every change to `main` publishes a release with the APK.
+
+Each pull request also builds an Android preview, attached to its CI run as
+`habeat-preview-apk`. It is signed with the key in the repository secret
+`ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
+one. Without that secret each build gets a throwaway key, and has to replace the
+installed app, which deletes its data.
