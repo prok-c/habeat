@@ -49,7 +49,8 @@ void main() {
       ..physicalSize = const Size(393, 852)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = _CountingStore(docs);
+    // A copy, because signing in empties the store.
+    final store = _CountingStore({...?docs});
     alerts = _FakeAlerts();
     // Nine in the morning, moving on as the test pumps.
     final opened = tester.binding.clock.now();
