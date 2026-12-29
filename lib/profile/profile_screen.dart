@@ -4,6 +4,7 @@ import '../account/cloud_panel.dart';
 import '../analytics/analytics_screen.dart';
 import '../core/pixel.dart';
 import '../export/export_panel.dart';
+import '../sound/sound_panel.dart';
 
 /// The account and everything that isn't part of a day in the app.
 class ProfileScreen extends StatelessWidget {
@@ -28,6 +29,7 @@ class ProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SoundPanel(),
           const CloudPanel(),
           const ExportPanel(),
           const SectionTitle('About'),

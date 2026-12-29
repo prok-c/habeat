@@ -1,4 +1,5 @@
 import '../../core/pixel_art.dart';
+import '../../sound/sound_effects.dart';
 import 'spot.dart';
 import 'visitor.dart';
 
@@ -18,6 +19,9 @@ class Stag extends Visitor {
       : tick % 70 >= 66
       ? _listening
       : _standing;
+
+  @override
+  SoundEffect get sound => SoundEffect.stag;
 
   @override
   List<PixelArt> get moving => _leaping;

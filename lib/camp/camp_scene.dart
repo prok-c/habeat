@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../sound/sound_effects.dart';
 import 'camp_time.dart';
 import 'scene/campfire.dart';
 import 'scene/scene_layer.dart';
@@ -42,17 +43,17 @@ class CampScene extends ConsumerWidget {
   }
 }
 
-class _LiveScene extends StatefulWidget {
+class _LiveScene extends ConsumerStatefulWidget {
   const _LiveScene(this.time, {required this.visitors});
 
   final CampTime time;
   final List<VisitorAtSpot> visitors;
 
   @override
-  State<_LiveScene> createState() => _LiveSceneState();
+  ConsumerState<_LiveScene> createState() => _LiveSceneState();
 }
 
-class _LiveSceneState extends State<_LiveScene> {
+class _LiveSceneState extends ConsumerState<_LiveScene> {
   final _tick = ValueNotifier(0);
   final _taps = _Taps();
   Timer? _timer;
@@ -94,11 +95,18 @@ class _LiveSceneState extends State<_LiveScene> {
   void _tapVisitor(VisitorAtSpot placed) {
     final name = placed.visitor.name;
     final since = _tick.value - (_taps.visitors[name] ?? -placed.outing);
-    if (_moving && since >= placed.outing) _taps.visitors[name] = _tick.value;
+    if (!_moving || since < placed.outing) return;
+    ref.read(soundsProvider).play(placed.visitor.sound);
+    _taps.visitors[name] = _tick.value;
   }
 
   void _tapSky(Offset at) {
     if (!_moving) return;
+    ref
+        .read(soundsProvider)
+        .play(
+          widget.time == CampTime.day ? SoundEffect.birds : SoundEffect.star,
+        );
     _taps.sky
       ..removeWhere((tap) => _tick.value - tap.tick > skyTapSteps)
       ..add((tick: _tick.value, x: at.dx.floor(), y: at.dy.floor()));

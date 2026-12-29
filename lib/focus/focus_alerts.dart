@@ -12,9 +12,28 @@ abstract interface class FocusAlerts {
   Future<void> schedule(List<FocusAlert> alerts);
 }
 
-class FocusAlert {
-  const FocusAlert(this.at, this.title, this.body);
+/// The two alerts, each with a sound of its own.
+///
+/// Android fixes a channel's sound when the channel is made. To change one, give
+/// the channel a new id and delete the old one in [NotificationAlerts].
+enum FocusAlertKind {
+  focusDone('focus_done', 'Focus over', 'When a focus session is over'),
+  breakOver('break_over', 'Break over', 'When a break is over');
 
+  const FocusAlertKind(this.id, this.label, this.description);
+
+  /// Names both the channel and the sound in `android/app/src/main/res/raw`.
+  final String id;
+
+  /// What the phone's settings call it.
+  final String label;
+  final String description;
+}
+
+class FocusAlert {
+  const FocusAlert(this.kind, this.at, this.title, this.body);
+
+  final FocusAlertKind kind;
   final DateTime at;
   final String title;
   final String body;
@@ -22,31 +41,43 @@ class FocusAlert {
 
 class NotificationAlerts implements FocusAlerts {
   final _plugin = FlutterLocalNotificationsPlugin();
-  late final Future<void> _ready = _plugin.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings('ic_stat_fire'),
-      iOS: DarwinInitializationSettings(
-        requestAlertPermission: false,
-        requestBadgePermission: false,
-        requestSoundPermission: false,
+  late final Future<void> _ready = _start();
+
+  Future<void> _start() async {
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_stat_fire'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
-    ),
-  );
+    );
+    // From before the alerts had their own sounds.
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.deleteNotificationChannel(channelId: 'focus');
+  }
 
   /// The most alerts one timer has: focus over, and break over.
   static const _ids = [1, 2];
 
-  static const _details = NotificationDetails(
-    android: AndroidNotificationDetails(
-      'focus',
-      'Focus timer',
-      channelDescription: 'When a focus session or a break is over',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.alarm,
-    ),
-    iOS: DarwinNotificationDetails(),
-  );
+  static NotificationDetails _details(FocusAlertKind kind) =>
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          kind.id,
+          kind.label,
+          channelDescription: kind.description,
+          sound: RawResourceAndroidNotificationSound(kind.id),
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.alarm,
+        ),
+        iOS: const DarwinNotificationDetails(),
+      );
 
   @override
   Future<bool> allow() async {
@@ -102,7 +133,7 @@ class NotificationAlerts implements FocusAlerts {
         title: alert.title,
         body: alert.body,
         scheduledDate: TZDateTime.from(alert.at, UTC),
-        notificationDetails: _details,
+        notificationDetails: _details(alert.kind),
         androidScheduleMode: mode,
       );
 }

@@ -20,11 +20,13 @@ final focusKeeperProvider = Provider<void>((ref) {
   final upcoming = [
     if (current != null && current.pausedAt == null) ...[
       FocusAlert(
+        FocusAlertKind.focusDone,
         current.focusEndsAt,
         'Focus done',
         'Take a ${current.lengths.rest}-minute break.',
       ),
       FocusAlert(
+        FocusAlertKind.breakOver,
         current.restEndsAt,
         'Break over',
         'Ready for the next session?',

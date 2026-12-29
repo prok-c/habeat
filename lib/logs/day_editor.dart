@@ -10,6 +10,7 @@ import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import '../game/progress.dart';
+import '../sound/sound_effects.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
 
@@ -97,7 +98,19 @@ class _DayEditorState extends ConsumerState<DayEditor> {
   void _setHex(String text) {
     final hex = normalizeHex(text);
     setState(() => _hexError = hex == null ? 'Use six digits: 5EAD42' : null);
-    if (hex != null) _logs.setColor(widget.log.id, _day, hex);
+    if (hex != null) _setColor(hex);
+  }
+
+  void _setColor(String hex) {
+    ref.read(soundsProvider).play(SoundEffect.log);
+    _logs.setColor(widget.log.id, _day, hex);
+  }
+
+  void _setScore(int? score) {
+    ref
+        .read(soundsProvider)
+        .play(score == null ? SoundEffect.untick : SoundEffect.log);
+    _logs.setScore(widget.log.id, _day, score);
   }
 
   void _clearDay() {
@@ -226,7 +239,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                   child: _ColorDot(
                     hex: hex,
                     selected: hex == entry.color,
-                    onTap: () => _logs.setColor(widget.log.id, _day, hex),
+                    onTap: () => _setColor(hex),
                   ),
                 ),
             ],
@@ -270,11 +283,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
                   child: _ScoreButton(
                     score,
                     selected: score == entry.score,
-                    onTap: () => _logs.setScore(
-                      widget.log.id,
-                      _day,
-                      score == entry.score ? null : score,
-                    ),
+                    onTap: () => _setScore(score == entry.score ? null : score),
                   ),
                 ),
             ],
