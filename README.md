@@ -65,6 +65,8 @@ You never lose XP, and days with nothing planned don't put your fire out.
   aren't end-to-end encrypted, so whoever runs Habeat's database could technically read
   records that are saved online.
 
+Read the [privacy policy](https://prok-c.github.io/habeat/privacy.html).
+
 ## Questions and ideas
 
 Found a bug, or want something added?

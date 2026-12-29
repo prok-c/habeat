@@ -13,6 +13,7 @@ import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../sound/sound_effects.dart';
 import 'focus_alerts.dart';
+import 'focus_keeper.dart';
 import 'focus_models.dart';
 import 'focus_repository.dart';
 
@@ -288,9 +289,13 @@ class _Setup extends ConsumerWidget {
     final alerts = ref.read(focusAlertsProvider);
     final repository = ref.read(focusRepositoryProvider);
     final sounds = ref.read(soundsProvider);
+    // This part of the screen is gone once the timer runs.
+    final container = ProviderScope.containerOf(context, listen: false);
     var allowed = false;
+    var onTime = true;
     try {
       allowed = await alerts.allow();
+      onTime = await alerts.areOnTime();
     } on Exception catch (error) {
       debugPrint('Asking for notifications failed: $error');
     }
@@ -304,6 +309,25 @@ class _Setup extends ConsumerWidget {
             content: Text(
               "Notifications are off, so Habeat can't tell you when time is "
               'up.',
+            ),
+          ),
+        );
+    } else if (!onTime) {
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Your phone may ring late. Allow alarms to be told on time.',
+            ),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Allow',
+              onPressed: () async {
+                await alerts.askToBeOnTime();
+                // Sets the running timer's alerts again.
+                container.invalidate(focusKeeperProvider);
+              },
             ),
           ),
         );

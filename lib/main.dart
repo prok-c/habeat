@@ -11,6 +11,7 @@ import 'account/firebase_cloud.dart';
 import 'app.dart';
 import 'data/file_doc_store.dart';
 import 'focus/focus_alerts.dart';
+import 'guide/guide_seen.dart';
 import 'sound/sound_player.dart';
 import 'sound/sound_settings.dart';
 
@@ -24,6 +25,7 @@ Future<void> main() async {
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
   final sound = await SoundFile.open(File('${folder.path}/sound.json'));
+  final guide = await GuideSeen.open(File('${folder.path}/guide-seen'));
   final cloud = await FirebaseCloud.start();
   runApp(
     ProviderScope(
@@ -31,6 +33,7 @@ Future<void> main() async {
         localStoreProvider.overrideWithValue(store),
         cloudProvider.overrideWithValue(cloud),
         focusAlertsProvider.overrideWithValue(NotificationAlerts()),
+        guideSeenProvider.overrideWithValue(guide),
         soundFileProvider.overrideWithValue(sound),
         soundPlayerProvider.overrideWithValue(PhoneSoundPlayer()),
       ],

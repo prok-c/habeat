@@ -39,10 +39,17 @@ jobs:
           echo "HABEAT_SIGNING_KEY=$RUNNER_TEMP/habeat.p12" >> "$GITHUB_ENV"
       # Android only installs an update whose number is higher.
       - run: flutter build apk --release --build-number=${{ github.run_number }}
+      # The same app in the format the Play Store takes.
+      - run: flutter build appbundle --release --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v7
         with:
           name: habeat-preview-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: habeat-play-store
+          path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
   database-rules:
@@ -72,9 +79,15 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: habeat-preview-apk
-      - run: mv app-release.apk habeat.apk
+      - uses: actions/download-artifact@v8
+        with:
+          name: habeat-play-store
+      - run: |
+          mv app-release.apk habeat.apk
+          mv app-release.aab habeat-play-store.aab
       - run: >
-          gh release create "build-$GITHUB_RUN_NUMBER" habeat.apk
+          gh release create "build-$GITHUB_RUN_NUMBER"
+          habeat.apk habeat-play-store.aab
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
           --title "Habeat build $GITHUB_RUN_NUMBER"
           --notes "Open habeat.apk on an Android phone to install or update."

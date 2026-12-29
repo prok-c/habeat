@@ -23,6 +23,7 @@ flutter run
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
 | `lib/sound` | Sound effects, music and their volumes |
+| `lib/guide` | The guide that opens the first time |
 | `lib/export` | Turning the records into files to share, and reading them back |
 | `lib/core` | Dates, theme and the pixel-art widgets |
 | `firebase` | The database rules and their tests |
@@ -88,9 +89,20 @@ an alert, so a new one needs a new channel id in `lib/focus/focus_alerts.dart`.
 ## Builds
 
 Every change to `main` publishes a release with the APK.
+It also holds `habeat-play-store.aab`, the same app in the format the Play Store takes.
+Its build number goes up by itself, as Google Play requires. Google Play signs the app
+again with a key of its own, so the copy from the store and the APK can't update each
+other.
 
 Each pull request also builds an Android preview, attached to its CI run as
 `habeat-preview-apk`. It is signed with the key in the repository secret
 `ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
 one. Without that secret each build gets a throwaway key, and has to replace the
 installed app, which deletes its data.
+
+## Web pages
+
+The privacy policy and the account deletion page are the HTML files in `docs`, which
+GitHub Pages serves at `https://prok-c.github.io/habeat/`. Google Play and the app link
+to both, so keep their names. When the app starts to store something new, change the
+policy and the data safety answers in the Play Console too.

@@ -12,6 +12,8 @@ import 'package:habeat/export/export_panel.dart';
 import 'package:habeat/export/import_panel.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
+import 'package:habeat/guide/guide_seen.dart';
+import 'package:habeat/profile/about_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_cloud.dart';
@@ -19,8 +21,16 @@ import 'fake_cloud.dart';
 class _FakeAlerts implements FocusAlerts {
   List<FocusAlert> upcoming = [];
 
+  var onTime = true;
+
   @override
   Future<bool> allow() async => true;
+
+  @override
+  Future<bool> areOnTime() async => onTime;
+
+  @override
+  Future<void> askToBeOnTime() async => onTime = true;
 
   @override
   Future<void> schedule(List<FocusAlert> alerts) async => upcoming = alerts;
@@ -45,11 +55,13 @@ void main() {
   late _FakeAlerts alerts;
   Map<String, String>? shared;
   String? picked;
+  Uri? openedPage;
 
   Future<_CountingStore> open(
     WidgetTester tester, [
     Map<String, Fields>? docs,
     Cloud? cloud,
+    GuideSeen? guide,
   ]) async {
     tester.view
       ..physicalSize = const Size(393, 852)
@@ -58,6 +70,7 @@ void main() {
     // A copy, because signing in empties the store.
     final store = _CountingStore({...?docs});
     alerts = _FakeAlerts();
+    openedPage = null;
     // Nine in the morning, moving on as the test pumps.
     final opened = tester.binding.clock.now();
     DateTime now() => today
@@ -68,6 +81,11 @@ void main() {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           cloudProvider.overrideWithValue(cloud),
+          guideSeenProvider.overrideWithValue(guide ?? GuideSeen.already()),
+          openPageProvider.overrideWithValue((page) async {
+            openedPage = page;
+            return true;
+          }),
           todayProvider.overrideWithValue(today),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),
@@ -111,6 +129,84 @@ void main() {
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 1'), findsOneWidget);
+  });
+
+  group('the guide', () {
+    late File file;
+
+    setUp(() {
+      final folder = Directory.systemTemp.createTempSync();
+      addTearDown(() => folder.deleteSync(recursive: true));
+      file = File('${folder.path}/guide-seen');
+    });
+
+    Future<GuideSeen> openSeen(WidgetTester tester) async =>
+        (await tester.runAsync(() => GuideSeen.open(file)))!;
+
+    testWidgets('opens once, and ends at the weekly routine', (tester) async {
+      final seen = await openSeen(tester);
+      expect(seen.value, isFalse);
+      await open(tester, null, null, seen);
+      expect(find.text('Welcome to camp'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Plan my week'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add to Monday'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      expect((await openSeen(tester)).value, isTrue);
+    });
+
+    testWidgets('leaves people with records alone', (tester) async {
+      await open(tester, study, null, await openSeen(tester));
+      expect(find.text('Welcome to camp'), findsNothing);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, null, null, await openSeen(tester));
+      tester.view.physicalSize = const Size(320, 568);
+      for (var i = 0; i < 3; i++) {
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Next'));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('the profile page links to the privacy policy', (tester) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Privacy policy'), 200);
+    await tester.ensureVisible(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy policy'));
+    expect(openedPage, privacyPolicy);
+  });
+
+  testWidgets('a phone that may ring late offers to fix it', (tester) async {
+    await open(tester);
+    alerts.onTime = false;
+    await tester.tap(find.text('Pomodoro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(alerts.upcoming, hasLength(2));
+    alerts.upcoming = [];
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+    expect(alerts.onTime, isTrue);
+    expect(alerts.upcoming, hasLength(2));
   });
 
   testWidgets('today can be colored in two taps', (tester) async {

@@ -5,6 +5,7 @@ import '../analytics/analytics_screen.dart';
 import '../core/pixel.dart';
 import '../export/export_panel.dart';
 import '../sound/sound_panel.dart';
+import 'about_panel.dart';
 
 /// The account and everything that isn't part of a day in the app.
 class ProfileScreen extends StatelessWidget {
@@ -33,16 +34,7 @@ class ProfileScreen extends StatelessWidget {
           const CloudPanel(),
           const ExportPanel(),
           const SectionTitle('About'),
-          Panel(
-            onTap: () =>
-                showLicensePage(context: context, applicationName: 'Habeat'),
-            child: const Row(
-              children: [
-                Expanded(child: Text('Licenses')),
-                PixelIcon('next'),
-              ],
-            ),
-          ),
+          const AboutPanel(),
         ],
       ),
     ),
