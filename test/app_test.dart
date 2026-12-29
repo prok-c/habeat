@@ -259,7 +259,21 @@ void main() {
     expect(find.textContaining("Couldn't sign in"), findsOneWidget);
     expect(store.docs, isNotEmpty);
 
-    cloud.offline = false;
+    cloud
+      ..offline = false
+      ..silent = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+    expect(find.text('One moment...'), findsOneWidget);
+    await tester.pump(uploadWait);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no answer from the cloud'), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(store.docs, isNotEmpty);
+
+    cloud.silent = false;
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in with Google'));

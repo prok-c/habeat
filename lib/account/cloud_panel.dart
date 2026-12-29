@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +26,11 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       await action();
     } on Exception catch (error) {
       debugPrint('$failed $error');
-      final reason = error is FirebaseException ? ' (${error.code})' : '';
+      final reason = switch (error) {
+        FirebaseException(:final code) => ' ($code)',
+        TimeoutException() => ' (no answer from the cloud)',
+        _ => '',
+      };
       messenger
         ..clearSnackBars()
         ..showSnackBar(SnackBar(content: Text('$failed$reason')));
