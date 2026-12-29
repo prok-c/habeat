@@ -26,6 +26,12 @@ flutter run
 | `firebase` | The database rules and their tests |
 | `assets` | Sprites, and the Jersey 10 font with its license |
 
+The campsite in `lib/camp` is made of parts. `scene` has the layers, such as the sky
+and the fire, each drawing itself from the time of day and a step counter. `visitors` has
+one file for each animal, with its drawings and the spots it likes. To add one, write
+its file, list it in `all_visitors.dart` and give it a number of days in
+`lib/game/progress.dart`.
+
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.
 

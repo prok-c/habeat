@@ -62,7 +62,8 @@ service cloud.firestore {
       match /profile/{part} {
         allow read, delete: if mine();
         allow create, update: if mine()
-          && hasOnly(['deletedDays', 'focus', 'rest']);
+          && hasOnly(['deletedDays', 'focus', 'rest', 'away'])
+          && request.resource.data.get('away', []).size() <= 100;
       }
 
       match /timer/{timer} {

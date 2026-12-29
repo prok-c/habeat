@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/account/account.dart';
 import 'package:habeat/app.dart';
+import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/export/export_panel.dart';
@@ -347,6 +348,44 @@ void main() {
     expect(find.text('Sign in with Google'), findsOneWidget);
     expect(find.text('Delete account'), findsNothing);
     expect(await cloud.storeOf(FakeCloud.me).readAll(), isEmpty);
+  });
+
+  testWidgets('a visitor can be sent away and called back', (tester) async {
+    final store = await open(tester, {
+      'activities/gym': {'name': 'Gym'},
+      'routines/2026-12-01': {
+        'days': {
+          for (var day = 1; day <= 7; day++) '$day': ['gym'],
+        },
+      },
+      for (var ago = 0; ago < 8; ago++)
+        'routineDays/${dateKey(addDays(today, -ago))}': {
+          'done': {'gym': true},
+        },
+    });
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    final inScene = find.byKey(const ValueKey('visitor-fox'));
+    expect(inScene, findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Owl'), 100);
+    await tester.pumpAndSettle();
+    expect(find.text('30 days'), findsOneWidget);
+
+    await tester.tap(find.text('Fox'));
+    await tester.pumpAndSettle();
+    expect(find.text('Away'), findsOneWidget);
+    expect(store.docs['profile/camp'], {
+      'away': ['fox'],
+    });
+    // One that hasn't arrived can't be called.
+    await tester.tap(find.text('Owl'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 3 at camp'), findsOneWidget);
+
+    await tester.tap(find.text('Fox'));
+    await tester.pumpAndSettle();
+    expect(find.text('At camp'), findsOneWidget);
+    expect(store.docs['profile/camp'], {'away': <String>[]});
   });
 
   testWidgets('a session started from a quest counts and earns XP', (

@@ -1,0 +1,57 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/doc_store.dart';
+import '../../data/providers.dart';
+import '../../game/progress_provider.dart';
+import 'all_visitors.dart';
+import 'visitor.dart';
+
+/// Who is at camp, out of those who have [arrived]. When more could stay than
+/// fit, the latest to arrive do, so a new visitor always shows up.
+List<Visitor> visitorsAtCamp(Iterable<String> arrived, Iterable<String> away) {
+  final here = [
+    for (final visitor in allVisitors)
+      if (arrived.contains(visitor.name) && !away.contains(visitor.name))
+        visitor,
+  ];
+  return here
+      .skip(here.length > maxAtCamp ? here.length - maxAtCamp : 0)
+      .toList();
+}
+
+class VisitorChoice {
+  const VisitorChoice(this._store);
+
+  final DocStore _store;
+
+  /// Names of the visitors that were sent away.
+  Stream<Set<String>> watchAway() => _store
+      .watch('profile')
+      .map(
+        (docs) => {
+          for (final doc in docs)
+            if (doc.id == 'camp')
+              ...(doc.fields['away'] as List? ?? const []).cast<String>(),
+        },
+      );
+
+  Future<void> setAway(Iterable<String> names) =>
+      _store.merge('profile/camp', {'away': names.toList()});
+}
+
+final visitorChoiceProvider = Provider(
+  (ref) => VisitorChoice(ref.watch(docStoreProvider)),
+);
+
+final _awayProvider = StreamProvider(
+  (ref) => ref.watch(visitorChoiceProvider).watchAway(),
+);
+
+/// The visitors in the scene. Empty until the records are loaded.
+final atCampProvider = Provider<List<Visitor>>((ref) {
+  final progress = ref.watch(progressProvider);
+  final away = ref.watch(_awayProvider).value;
+  return progress == null || away == null
+      ? const []
+      : visitorsAtCamp(progress.arrivedVisitors, away);
+});
