@@ -29,7 +29,14 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      # Signed with a throwaway key, so it is for trying out only.
+      # Without the secret, builds are signed with a throwaway key.
+      - name: Unpack the signing key
+        env:
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        if: env.SIGNING_KEY != ''
+        run: |
+          (umask 077 && printf %s "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/habeat.p12")
+          echo "HABEAT_SIGNING_KEY=$RUNNER_TEMP/habeat.p12" >> "$GITHUB_ENV"
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v7
         with:

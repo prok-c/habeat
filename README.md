@@ -46,8 +46,10 @@ flutter run
 ```
 
 Each pull request also builds an Android preview, attached to its CI run as
-`habeat-preview-apk`. Previews are signed with a new key every time, so a new
-one can't update an installed one. Uninstalling deletes its data.
+`habeat-preview-apk`. It is signed with the key in the repository secret
+`ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
+one. Without that secret each build gets a throwaway key, and has to replace the
+installed app, which deletes its data.
 
 ## Where things are
 

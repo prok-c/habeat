@@ -17,7 +17,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Firebase and the Play Store know the app by this, so it must not change.
         applicationId = "io.github.prokc.habeat"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -31,11 +31,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // Set by CI. The key has a fixed password, because the file itself is the
+    // secret and never leaves the repository's secret store.
+    val signingKey = System.getenv("HABEAT_SIGNING_KEY")
+    signingConfigs {
+        if (signingKey != null) {
+            create("release") {
+                storeFile = file(signingKey)
+                storePassword = "habeat-key"
+                keyAlias = "habeat"
+                keyPassword = "habeat-key"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key, a debug one lets `flutter run --release` work.
+            signingConfig = signingConfigs.getByName(
+                if (signingKey != null) "release" else "debug",
+            )
         }
     }
 }
