@@ -1,0 +1,16 @@
+{
+  "testDay": "2027-01-04",
+  "records": {
+    "activities/gym": {"name":"Gym"},
+    "activities/study": {"name":"Study"},
+    "activities/tennis": {"name":"Tennis"},
+    "activities/code": {"name":"Coding"},
+    "activities/language": {"name":"Language"},
+    "activities/singing": {"name":"Singing"},
+    "activities/reading": {"name":"Reading"},
+    "activities/photos": {"name":"Photography"},
+    "routines/2027-01-04": {"days":{"1":["gym","study"],"2":["tennis","code"],"3":["gym","study","language"],"4":["singing","code"],"5":["gym","study"],"6":["tennis","study","language"],"7":["reading","photos"]}},
+    "logs/mood-2027": {"title":"Mood","year":2027,"position":0},
+    "logs/sleep-2027": {"title":"Sleep","year":2027,"position":1}
+  }
+}

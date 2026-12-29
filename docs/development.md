@@ -23,10 +23,11 @@ flutter run
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
 | `lib/sound` | Sound effects, music and their volumes |
-| `lib/export` | Turning the records into files to share |
+| `lib/export` | Turning the records into files to share, and reading them back |
 | `lib/core` | Dates, theme and the pixel-art widgets |
 | `firebase` | The database rules and their tests |
 | `assets` | Sprites, sounds, music, and the Jersey 10 font with its license |
+| `test_data` | Made-up people to try the app as |
 | `tool/sounds` | The script that makes every sound and song |
 
 The campsite in `lib/camp` is made of parts. `scene` has the layers, such as the sky
@@ -51,9 +52,26 @@ Deleting an account first deletes the records, collection by collection, and the
 account. A new collection has to be added to the list in `firestore_doc_store.dart`, or
 it is left out of deleting and exporting.
 
+Import only lets through records the app could have written itself. A new field or kind
+of record has to be added to `lib/export/import_files.dart` as well as to the database
+rules, or an import leaves it out. A test compares the two.
+
 `firebase/firestore.rules` is what keeps people out of each other's records.
 Publish it in the Firebase console after changing it. To test it, with Node and
 Java 25, run `npm ci` and `npm test` in `firebase`.
+
+## Test people
+
+`test_data` has people at different stages, such as a streak of 7 or 400 days. Get a file
+onto your phone and open it with **Import** on the profile page. The test runs apart from
+your own records, only in memory, until you tap **Back to mine** or close the app.
+
+The files hold records, never streaks or visitors, so a new visitor shows up for everyone
+who has been around long enough. They are written for one `testDay`, and the app moves
+all dates so that this day is today.
+
+For another stage, add a line to `testPeople` in `tool/make_test_people.dart` and run
+`dart run tool/make_test_people.dart`.
 
 ## Sounds
 

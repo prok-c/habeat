@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import 'doc_store.dart';
@@ -35,6 +36,9 @@ class FirestoreDocStore implements DocStore {
 
   DocumentReference<Fields> _doc(String path) => _db.doc('${_root.path}/$path');
 
+  String _pathOf(DocumentSnapshot<Fields> doc) =>
+      doc.reference.path.substring(_root.path.length + 1);
+
   @override
   Stream<List<Doc>> watch(String collection) => _db
       .collection('${_root.path}/$collection')
@@ -68,20 +72,36 @@ class FirestoreDocStore implements DocStore {
   @override
   Future<Map<String, Fields>> readAll() async => {
     for (final doc in await _all(Source.serverAndCache))
-      doc.reference.path.substring(_root.path.length + 1): doc.data(),
+      _pathOf(doc): doc.data(),
   };
 
   /// Deletes everything, and waits until it is gone from the cloud. It asks
   /// the cloud what there is, because another phone may have added records.
   Future<void> deleteAll() async {
-    final docs = await _all(Source.server);
-    for (var start = 0; start < docs.length; start += _maxBatch) {
-      final batch = _db.batch();
-      for (final doc in docs.skip(start).take(_maxBatch)) {
-        batch.delete(doc.reference);
-      }
-      await batch.commit();
-    }
+    await _inBatches(
+      await _all(Source.server),
+      (batch, doc) => batch.delete(doc.reference),
+    );
+  }
+
+  /// Asking the cloud what there is comes first, so that nothing has changed
+  /// yet when there is no connection. The new records arrive before the others
+  /// go, so a failure midway leaves too much rather than too little.
+  @override
+  Future<void> putAll(
+    Map<String, Fields> docs, {
+    bool removeOthers = false,
+  }) async {
+    final old = await _all(Source.server);
+    await _inBatches(
+      docs.entries,
+      (batch, doc) => batch.set(_doc(doc.key), doc.value),
+    );
+    if (!removeOthers) return;
+    await _inBatches(
+      old.where((doc) => !docs.containsKey(_pathOf(doc))),
+      (batch, doc) => batch.delete(doc.reference),
+    );
   }
 
   /// What is inside a record comes before the record itself, so that a
@@ -110,12 +130,21 @@ class FirestoreDocStore implements DocStore {
 
   /// Adds [docs] to what is already in the cloud, and waits until they arrive.
   Future<void> upload(Map<String, Fields> docs) async {
-    final entries = docs.entries.toList();
-    for (var start = 0; start < entries.length; start += _maxBatch) {
+    await _inBatches(
+      docs.entries,
+      (batch, doc) =>
+          batch.set(_doc(doc.key), doc.value, SetOptions(merge: true)),
+    );
+  }
+
+  Future<void> _inBatches<T>(
+    Iterable<T> items,
+    void Function(WriteBatch batch, T item) add,
+  ) async {
+    for (final slice in items.slices(_maxBatch)) {
       final batch = _db.batch();
-      for (final MapEntry(key: path, value: fields)
-          in entries.skip(start).take(_maxBatch)) {
-        batch.set(_doc(path), fields, SetOptions(merge: true));
+      for (final item in slice) {
+        add(batch, item);
       }
       await batch.commit();
     }

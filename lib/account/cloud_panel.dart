@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/pixel.dart';
 import '../core/theme.dart';
+import '../data/trial.dart';
 import 'account.dart';
 
-/// Signing in and out. Empty when there is no [Cloud].
+/// Signing in and out. Empty when there is no [Cloud], and during a test,
+/// which the cloud has no part in.
 class CloudPanel extends ConsumerStatefulWidget {
   const CloudPanel({super.key});
 
@@ -109,7 +111,9 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(cloudProvider) == null) return const SizedBox.shrink();
+    if (ref.watch(cloudProvider) == null || ref.watch(trialProvider) != null) {
+      return const SizedBox.shrink();
+    }
     final account = ref.watch(accountProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
