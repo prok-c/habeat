@@ -10,6 +10,7 @@ import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../saves/saver.dart';
+import 'camp_scene.dart';
 
 /// The score: level, fire, habit streaks and the animals that have come.
 class CampScreen extends ConsumerWidget {

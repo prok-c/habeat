@@ -28,7 +28,8 @@ There is no iPhone version yet.
 - **Color your year.** Keep a log for anything, such as mood, study or sleep. Give each
   day a color, a score out of 10 and a note, or just one of them. A small dark square
   marks the days that have a note.
-- **Watch your camp grow.** See your level, your streaks and your visitors.
+- **Watch your camp grow.** See your level, your streaks and your visitors. The fox is a
+  little shy, so try tapping it.
 
 ## How the game works
 
