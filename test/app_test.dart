@@ -1,0 +1,328 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habeat/app.dart';
+import 'package:habeat/core/today.dart';
+import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/data/providers.dart';
+import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_repository.dart';
+import 'package:habeat/saves/save_repository.dart';
+import 'package:habeat/saves/save_storage.dart';
+import 'package:material_ui/material_ui.dart';
+
+class _FakeAlerts implements FocusAlerts {
+  List<FocusAlert> upcoming = [];
+
+  @override
+  Future<bool> allow() async => true;
+
+  @override
+  Future<void> schedule(List<FocusAlert> alerts) async => upcoming = alerts;
+}
+
+void main() {
+  // A Monday.
+  final today = DateTime(2027, 1, 4);
+  late MemorySaveStorage saves;
+  late _FakeAlerts alerts;
+
+  Future<MemoryDocStore> open(
+    WidgetTester tester, [
+    Map<String, Fields>? docs,
+  ]) async {
+    tester.view
+      ..physicalSize = const Size(393, 852)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryDocStore(docs);
+    saves = MemorySaveStorage();
+    alerts = _FakeAlerts();
+    // Nine in the morning, moving on as the test pumps.
+    final opened = tester.binding.clock.now();
+    DateTime now() => today
+        .add(const Duration(hours: 9))
+        .add(tester.binding.clock.now().difference(opened));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          docStoreProvider.overrideWithValue(store),
+          todayProvider.overrideWithValue(today),
+          saveStorageProvider.overrideWithValue(saves),
+          focusAlertsProvider.overrideWithValue(alerts),
+          nowProvider.overrideWithValue(now),
+        ],
+        child: const HabeatApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return store;
+  }
+
+  final study = <String, Fields>{
+    'logs/a': {'title': 'Study', 'year': 2027, 'position': 1},
+  };
+
+  testWidgets('a routine can be set up and ticked off', (tester) async {
+    final store = await open(tester);
+    await tester.ensureVisible(find.text('Set up your weekly routine'));
+    await tester.tap(find.text('Set up your weekly routine'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add to Monday'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Gym');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    // The second time, Gym is offered and reused.
+    await tester.tap(find.byTooltip('Add to Wednesday'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Gym'));
+    await tester.pumpAndSettle();
+    expect(store.docs.keys.where((k) => k.startsWith('activities/')).length, 1);
+    expect(find.widgetWithText(InputChip, 'Gym'), findsNWidgets(2));
+
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 1'), findsOneWidget);
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 1'), findsOneWidget);
+  });
+
+  testWidgets('today can be colored in two taps', (tester) async {
+    final store = await open(tester, {...study});
+    await tester.ensureVisible(find.text('Study'));
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('color-5EAD42')));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']?['color'], '5EAD42');
+  });
+
+  testWidgets('an unsaved note is kept on close and on changing day', (
+    tester,
+  ) async {
+    final store = await open(tester, {...study});
+    await tester.ensureVisible(find.text('Study'));
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    final note = find.widgetWithText(TextField, 'Notes');
+    await tester.enterText(note, 'Monday note');
+    await tester.tap(find.byTooltip('Previous day').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Monday note'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(1), 'Sunday note');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(store.docs['logs/a/days/2027-01-04']?['note'], 'Monday note');
+    expect(store.docs['logs/a/days/2027-01-03']?['note'], 'Sunday note');
+  });
+
+  testWidgets('a log is created, opened, and deleted after a warning', (
+    tester,
+  ) async {
+    final store = await open(tester);
+    await tester.tap(find.text('Logs').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('New log'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a title'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Mood');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mood | 2027'));
+    await tester.pumpAndSettle();
+    // Days that haven't come can't be edited, and 29 February isn't there.
+    expect(find.byKey(const ValueKey('day-2027-02-29')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('day-2027-01-05')));
+    await tester.pump();
+    expect(find.text("This day hasn't come yet."), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('day-2027-01-02')));
+    await tester.pumpAndSettle();
+    expect(find.text('Saturday, 2 January 2027'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete Mood'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(store.docs.keys.any((k) => k.startsWith('logs/')), isTrue);
+    await tester.tap(find.byTooltip('Delete Mood'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    // Reading a stream's first value finishes outside the test's fake clock.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(store.docs.keys, ['profile/score']);
+  });
+
+  testWidgets('a manual save brings back what was deleted', (tester) async {
+    final store = await open(tester, {
+      ...study,
+      'logs/a/days/2027-01-03': {'color': '5EAD42'},
+    });
+    // Opening the app with something in it autosaves.
+    expect(saves.saves.keys, ['auto-2027-01-04']);
+
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save now'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Before');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Before'), findsOneWidget);
+
+    await store.delete('logs/a');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Load').first);
+    await tester.pumpAndSettle();
+    expect(store.docs, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Load').last);
+    await tester.pumpAndSettle();
+    expect(store.docs.keys, ['logs/a', 'logs/a/days/2027-01-03']);
+    expect(saves.saves.keys, contains(beforeLoadId));
+  });
+
+  testWidgets('a session started from a quest counts and earns XP', (
+    tester,
+  ) async {
+    final store = await open(tester, {
+      'activities/gym': {'name': 'Gym'},
+      'routines/2027-01-01': {
+        'days': {
+          '1': ['gym'],
+        },
+      },
+    });
+    await tester.ensureVisible(find.byTooltip('Focus on Gym'));
+    await tester.tap(find.byTooltip('Focus on Gym'));
+    await tester.pumpAndSettle();
+    expect(find.text('25:00'), findsOneWidget);
+    expect(find.text('+2 XP a session'), findsOneWidget);
+
+    // Make it 50 + 6.
+    await tester.tap(find.text('25 min'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '181');
+    await tester.tap(find.text('Set'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter 1 to 180'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.tap(find.text('Set'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Longer break'));
+    await tester.pumpAndSettle();
+    expect(find.text('+4 XP a session'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Start'));
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(alerts.upcoming.map((alert) => alert.title), [
+      'Focus done',
+      'Break over',
+    ]);
+
+    // Paused time doesn't count, and nothing rings meanwhile.
+    await tester.pump(const Duration(minutes: 20));
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(alerts.upcoming, isEmpty);
+    await tester.pump(const Duration(hours: 2));
+    expect(find.text('Paused'), findsOneWidget);
+    await tester.tap(find.text('Resume'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 29));
+    expect(find.text('0 sessions'), findsNWidgets(2));
+
+    // It counts from another screen too.
+    await tester.tap(find.text('Today').last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('4/100 XP'), findsOneWidget);
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Break. You earned 4 XP'), findsOneWidget);
+    expect(find.text('1 session'), findsNWidgets(2));
+
+    await tester.pump(const Duration(minutes: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('1 session'), findsNWidgets(2));
+    expect(store.docs.keys, isNot(contains('timer/current')));
+  });
+
+  testWidgets('giving up a session earns nothing', (tester) async {
+    final store = await open(tester);
+    await tester.tap(find.text('Focus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 24));
+    await tester.tap(find.text('Give up'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Give up'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(hours: 1));
+    expect(store.docs.keys.where((k) => k.startsWith('focusDays/')), isEmpty);
+    expect(find.text('0 sessions'), findsNWidgets(2));
+  });
+
+  testWidgets('a session that ended while the app was closed counts once', (
+    tester,
+  ) async {
+    final store = await open(tester, {
+      'timer/current': {
+        'startedAt': today.add(const Duration(hours: 7)).millisecondsSinceEpoch,
+        'focus': 25,
+        'rest': 5,
+        'activityId': null,
+        'pausedAt': null,
+        'paused': 0,
+      },
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('2/100 XP'), findsOneWidget);
+    expect(store.docs.keys, isNot(contains('timer/current')));
+    expect(alerts.upcoming, isEmpty);
+  });
+
+  testWidgets('every screen fits a small phone with large text', (
+    tester,
+  ) async {
+    await open(tester, {
+      ...study,
+      'activities/x': {'name': 'Wildlife photography / rest at home'},
+      'routines/2027-01-01': {
+        'days': {
+          '1': ['x'],
+        },
+      },
+    });
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final tab in ['Focus', 'Logs', 'Routine', 'Camp', 'Today']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+    await tester.scrollUntilVisible(find.text('Study'), 100);
+    await tester.ensureVisible(find.text('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Study'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}
