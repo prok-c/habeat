@@ -5,6 +5,7 @@ import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/palette.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/file_doc_store.dart';
+import 'package:habeat/logs/log_models.dart';
 import 'package:habeat/logs/log_repository.dart';
 import 'package:habeat/routine/routine_models.dart';
 import 'package:habeat/routine/routine_repository.dart';
@@ -22,6 +23,27 @@ void main() {
     expect(normalizeHex(' #5ead42 '), '5EAD42');
     expect(normalizeHex('5ead4'), isNull);
     expect(normalizeHex('green!'), isNull);
+  });
+
+  test('everybody has a Mood log each year, stored once it is used', () async {
+    const mine = Log(id: 'a', title: 'mood', year: 2027, position: 1);
+    expect(withMood([], 2027).single.id, 'mood-2027');
+    expect(withMood([mine], 2027), [mine]);
+    expect(withMood([mine], 2028).map((log) => log.year), [2028, 2027]);
+
+    final store = MemoryDocStore();
+    final logs = LogRepository(store);
+    await logs.setScore('mood-2027', DateTime(2027, 1, 4), 7);
+    expect(store.docs['logs/mood-2027'], {
+      'title': 'Mood',
+      'year': 2027,
+      'position': 0,
+    });
+    // A later change leaves the log itself alone.
+    await logs.renameLog('mood-2027', 'Feelings');
+    await logs.setNote('mood-2027', DateTime(2027, 1, 4), 'Good');
+    expect(store.docs['logs/mood-2027']!['title'], 'Feelings');
+    expect(store.docs['logs/mood-2027/days/2027-01-04']!['score'], 7);
   });
 
   test('the routine in force is the latest one that has started', () {

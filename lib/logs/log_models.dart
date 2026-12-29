@@ -18,11 +18,23 @@ class Log {
       year = doc.fields['year'] as int? ?? 0,
       position = doc.fields['position'] as int? ?? 0;
 
+  /// The log everybody has. It is only stored once a day in it is, so its id
+  /// has to be the same on every phone.
+  Log.mood(this.year) : id = 'mood-$year', title = 'Mood', position = 0;
+
   final String id;
   final String title;
   final int year;
   final int position;
+
+  bool get isMood => title.trim().toLowerCase() == 'mood';
 }
+
+/// Adds this year's Mood log at the front, unless there already is one.
+List<Log> withMood(List<Log> logs, int year) =>
+    logs.any((log) => log.isMood && log.year == year)
+    ? logs
+    : [Log.mood(year), ...logs];
 
 class DayEntry {
   const DayEntry({this.color, this.score, this.note = ''});

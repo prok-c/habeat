@@ -170,11 +170,11 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(find.text('Enter a title'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, 'Mood');
+    await tester.enterText(find.byType(TextFormField).first, 'Reading');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Mood | 2027'));
+    await tester.tap(find.text('Reading | 2027'));
     await tester.pumpAndSettle();
     // Days that haven't come can't be edited, and 29 February isn't there.
     expect(find.byKey(const ValueKey('day-2027-02-29')), findsNothing);
@@ -189,12 +189,15 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Delete Mood'));
+    // Everybody keeps the Mood log.
+    expect(find.text('Mood | 2027'), findsOneWidget);
+    expect(find.byTooltip('Delete Mood'), findsNothing);
+    await tester.tap(find.byTooltip('Delete Reading'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep'));
     await tester.pumpAndSettle();
     expect(store.docs.keys.any((k) => k.startsWith('logs/')), isTrue);
-    await tester.tap(find.byTooltip('Delete Mood'));
+    await tester.tap(find.byTooltip('Delete Reading'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();

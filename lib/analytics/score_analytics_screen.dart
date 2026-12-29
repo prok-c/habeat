@@ -48,11 +48,9 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
           onChanged: (reach) => setState(() => _reach = reach),
         ),
         if (series.within(span).isEmpty)
-          const ChartCard(
-            title: 'No scores yet',
-            finding:
-                'Open a day in this log and give it a score from 1 to 10. '
-                'The graphs start with the first one.',
+          ChartCard.notEnough(
+            title: '${series.title} scores',
+            needs: 'Open a day in this log and give it a score from 1 to 10.',
           )
         else ...[
           _overTime(series, span, color),
@@ -66,6 +64,12 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
 
   Widget _overTime(ScoreSeries series, Span span, Color color) {
     final days = span.days.toList();
+    if (series.within(span).length < 2) {
+      return const ChartCard.notEnough(
+        title: 'Score over time',
+        needs: 'It takes two days with a score.',
+      );
+    }
     final now = series.weekAverage(days.last);
     return ChartCard(
       title: 'Score over time',
@@ -109,6 +113,12 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
     String when(Span span) => _reach == Reach.year
         ? monthNames[span.start.month - 1]
         : 'the week of ${shortDate(span.start)}';
+    if (swings.nonNulls.length < 2) {
+      return ChartCard.notEnough(
+        title: '${series.title} swings',
+        needs: 'It takes scores in two different ${bucket}s.',
+      );
+    }
     final compared = compareSwings(swings.nonNulls, today);
     return ChartCard(
       title: '${series.title} swings',
@@ -148,6 +158,12 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
         byWeekday[day.weekday - 1].add(score);
       }
     }
+    if (series.within(span).length < 7) {
+      return const ChartCard.notEnough(
+        title: 'By weekday',
+        needs: 'It takes seven days with a score.',
+      );
+    }
     final averages = byWeekday.map(average).toList();
     // One good Sunday doesn't make Sundays good.
     final found = extremes([
@@ -178,6 +194,12 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
   }
 
   Widget _spread(ScoreSeries series, Span span, Color color) {
+    if (series.within(span).length < 7) {
+      return const ChartCard.notEnough(
+        title: 'How often each score',
+        needs: 'It takes seven days with a score.',
+      );
+    }
     final counts = List.filled(maxScore, 0);
     for (final score in series.within(span)) {
       counts[score - 1]++;

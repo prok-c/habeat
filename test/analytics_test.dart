@@ -189,22 +189,26 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('without records they say how to start', (tester) async {
-      await open(tester, {
-        'logs/a': {'title': 'Mood', 'year': 2027, 'position': 1},
-      });
-      expect(find.textContaining('Set up your weekly routine'), findsOneWidget);
-      expect(find.textContaining('No pomodoro sessions'), findsOneWidget);
-      await tester.tap(find.text('Mood'));
-      await tester.pumpAndSettle();
-      expect(find.text('No scores yet'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Focus time'));
-      await tester.pumpAndSettle();
-      expect(find.text('No quests yet'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'without records there is Mood, and what the graphs still need',
+      (tester) async {
+        await open(tester, {});
+        expect(
+          find.textContaining('Set up your weekly routine'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('No pomodoro sessions'), findsOneWidget);
+        await tester.tap(find.text('Mood'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('give it a score'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Focus time'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('tick things off'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('the first day already has graphs', (tester) async {
       await open(tester, {
@@ -224,7 +228,7 @@ void main() {
       await tester.tap(find.text('Mood'));
       await tester.pumpAndSettle();
       expect(find.text('Mood swings'), findsOneWidget);
-      expect(find.textContaining('The widest'), findsNothing);
+      expect(find.textContaining('Not enough data yet'), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     });
 

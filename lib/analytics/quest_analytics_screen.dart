@@ -46,11 +46,9 @@ class _QuestAnalyticsScreenState extends ConsumerState<QuestAnalyticsScreen> {
           onChanged: (reach) => setState(() => _reach = reach),
         ),
         if (tallyOf(days).total == 0)
-          const ChartCard(
-            title: 'No quests yet',
-            finding:
-                'Set up your weekly routine and tick things off. '
-                'The graphs start with the first day.',
+          const ChartCard.notEnough(
+            title: 'Quests done',
+            needs: 'Set up your weekly routine and tick things off.',
           )
         else ...[
           _byQuest(records, days),
@@ -102,12 +100,18 @@ class _QuestAnalyticsScreenState extends ConsumerState<QuestAnalyticsScreen> {
     final tallies = [
       for (final bucket in buckets) tallyOf(records.quests(bucket)),
     ];
+    final isYear = _reach == Reach.year;
+    if (tallies.where((tally) => tally.total > 0).length < 2) {
+      return ChartCard.notEnough(
+        title: isYear ? 'Month by month' : 'Week by week',
+        needs: 'It takes quests in two different ${_reach.bucketName}s.',
+      );
+    }
     // The running week or month isn't over, so it can't be the best yet.
     final best = extremes([
       for (final (i, tally) in tallies.indexed)
         buckets[i].end.isBefore(records.today) ? tally.percent : null,
     ], 0)?.highest;
-    final isYear = _reach == Reach.year;
     return ChartCard(
       title: isYear ? 'Month by month' : 'Week by week',
       finding: best == null
@@ -130,6 +134,12 @@ class _QuestAnalyticsScreenState extends ConsumerState<QuestAnalyticsScreen> {
   }
 
   Widget _weekdays(List<QuestDay> days) {
+    if (days.where((day) => day.tally().total > 0).length < 7) {
+      return const ChartCard.notEnough(
+        title: 'Where the week slips',
+        needs: 'It takes seven days with quests.',
+      );
+    }
     final tallies = [
       for (var weekday = 1; weekday <= 7; weekday++)
         tallyOf(days.where((day) => day.date.weekday == weekday)),
@@ -171,9 +181,9 @@ class _QuestAnalyticsScreenState extends ConsumerState<QuestAnalyticsScreen> {
       );
     }
     if (minutes.isEmpty) {
-      return const ChartCard(
+      return const ChartCard.notEnough(
         title: 'Where focus time went',
-        finding: 'Finish a pomodoro session to see it here.',
+        needs: 'Finish a pomodoro session to see it here.',
       );
     }
     final sorted = minutes.entries.toList()

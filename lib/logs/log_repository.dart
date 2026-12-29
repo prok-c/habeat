@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/dates.dart';
+import '../core/today.dart';
 import '../data/doc_store.dart';
 import '../data/providers.dart';
 import 'log_models.dart';
@@ -66,11 +67,25 @@ class LogRepository {
   Future<void> clearDay(String logId, DateTime day) =>
       _store.delete(_dayPath(logId, day));
 
-  Future<void> _saveDay(String logId, DateTime day, Fields fields) =>
-      _store.merge(_dayPath(logId, day), {
-        ...fields,
-        'updatedAt': DateTime.now().toUtc().toIso8601String(),
-      });
+  Future<void> _saveDay(String logId, DateTime day, Fields fields) async {
+    final mood = Log.mood(day.year);
+    if (logId == mood.id) await _storeMood(mood);
+    await _store.merge(_dayPath(logId, day), {
+      ...fields,
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Stores the log itself along with its first day.
+  Future<void> _storeMood(Log mood) async {
+    final logs = await watchLogs().first;
+    if (logs.any((log) => log.id == mood.id)) return;
+    await _store.merge('logs/${mood.id}', {
+      'title': mood.title,
+      'year': mood.year,
+      'position': mood.position,
+    });
+  }
 
   String _dayPath(String logId, DateTime day) =>
       'logs/$logId/days/${dateKey(day)}';
@@ -80,9 +95,14 @@ final logRepositoryProvider = Provider(
   (ref) => LogRepository(ref.watch(docStoreProvider)),
 );
 
-final logsProvider = StreamProvider(
-  (ref) => ref.watch(logRepositoryProvider).watchLogs(),
-);
+/// Every log, with this year's Mood log always among them.
+final logsProvider = StreamProvider((ref) {
+  final year = ref.watch(todayProvider.select((today) => today.year));
+  return ref
+      .watch(logRepositoryProvider)
+      .watchLogs()
+      .map((logs) => withMood(logs, year));
+});
 
 final deletedDaysProvider = StreamProvider(
   (ref) => ref.watch(logRepositoryProvider).watchDeletedDays(),
