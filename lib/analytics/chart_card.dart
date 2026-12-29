@@ -139,6 +139,116 @@ class Choices<T> extends StatelessWidget {
   );
 }
 
+/// Moves between periods. A null callback means there is nothing that way.
+class PeriodStepper extends StatelessWidget {
+  const PeriodStepper({
+    super.key,
+    required this.name,
+    required this.onEarlier,
+    required this.onLater,
+  });
+
+  final String name;
+  final VoidCallback? onEarlier;
+  final VoidCallback? onLater;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      IconButton(
+        tooltip: 'Earlier',
+        onPressed: onEarlier,
+        icon: const PixelIcon('next', flipped: true),
+      ),
+      Expanded(child: Text(name, textAlign: TextAlign.center)),
+      IconButton(
+        tooltip: 'Later',
+        onPressed: onLater,
+        icon: const PixelIcon('next'),
+      ),
+    ],
+  );
+}
+
+/// Opens another analytics page.
+class PageLink extends StatelessWidget {
+  const PageLink(this.text, {super.key, required this.page});
+
+  final String text;
+  final Widget page;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Panel(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => page),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(text)),
+          const PixelIcon('next'),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One figure in a small panel of its own.
+class FigureTile extends StatelessWidget {
+  const FigureTile({
+    super.key,
+    required this.label,
+    required this.figure,
+    required this.detail,
+  });
+
+  final String label;
+  final String figure;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Panel(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: quietStyle),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              figure,
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
+          Text(detail, style: quietStyle),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Tiles side by side, all as tall as the tallest.
+class TileRow extends StatelessWidget {
+  const TileRow({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [for (final child in children) Expanded(child: child)],
+      ),
+    ),
+  );
+}
+
 /// The frame of every analytics page.
 class AnalyticsPage extends StatelessWidget {
   const AnalyticsPage({super.key, required this.title, required this.children});

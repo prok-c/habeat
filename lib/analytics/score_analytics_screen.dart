@@ -8,6 +8,8 @@ import 'analytics_provider.dart';
 import 'analytics_screen.dart';
 import 'chart_card.dart';
 import 'charts.dart';
+import 'links_screen.dart';
+import 'pixel_year_screen.dart';
 
 /// The scores of one log: where they are going, how much they swing, and on
 /// which days they are high or low.
@@ -58,6 +60,14 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
           _weekdays(series, span, color),
           _spread(series, span, color),
         ],
+        PageLink(
+          'Whole year in pixels',
+          page: PixelYearScreen(title: series.title),
+        ),
+        PageLink(
+          'What goes with ${series.title}',
+          page: LinksScreen(title: series.title),
+        ),
       ],
     );
   }
@@ -187,7 +197,7 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
           null => '${weekdayNames[slot]}s: no scores',
           final mean =>
             '${weekdayNames[slot]}s: ${mean.toStringAsFixed(1)} over '
-                '${_days(byWeekday[slot].length)}',
+                '${dayCount(byWeekday[slot].length)}',
         },
       ),
     );
@@ -216,11 +226,11 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
         label: 'Number of days with each score',
         values: [for (final count in counts) count.toDouble()],
         names: {for (var i = 0; i < maxScore; i++) i: '${i + 1}'},
-        show: (value) => _days(value.round()),
+        show: (value) => dayCount(value.round()),
         color: color,
         strong: {if (isClear) usual},
         height: 120,
-        describe: (slot) => 'Score ${slot + 1}: ${_days(counts[slot])}',
+        describe: (slot) => 'Score ${slot + 1}: ${dayCount(counts[slot])}',
       ),
     );
   }
@@ -231,7 +241,7 @@ class _ScoreAnalyticsScreenState extends ConsumerState<ScoreAnalyticsScreen> {
   String _bucketName(Span span) => bucketName(_reach, span);
 }
 
-String _days(int count) => count == 1 ? '1 day' : '$count days';
+String dayCount(int count) => count == 1 ? '1 day' : '$count days';
 
 final weekdayLabels = {
   for (final (i, name) in weekdayNames.indexed) i: name.substring(0, 3),
