@@ -52,6 +52,10 @@ flutter test
 flutter run
 ```
 
+The newest version is at
+https://github.com/prok-c/habeat/releases/latest/download/habeat.apk. Every change to
+`main` publishes one.
+
 Each pull request also builds an Android preview, attached to its CI run as
 `habeat-preview-apk`. It is signed with the key in the repository secret
 `ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
