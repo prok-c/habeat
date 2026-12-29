@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/camp/camp_art.dart';
 import 'package:habeat/camp/camp_scene.dart';
+import 'package:habeat/camp/camp_time.dart';
 
 void main() {
   test('every row of a drawing is equally wide', () {
@@ -11,6 +12,12 @@ void main() {
       foxBlinking,
       foxWagging,
       surprise,
+      owlAwake,
+      owlAsleep,
+      stagStanding,
+      stagBlinking,
+      stagListening,
+      ...clouds,
     ]) {
       expect(art.rows.map((row) => row.length).toSet(), {art.width});
     }
@@ -34,5 +41,17 @@ void main() {
     }
     expect(poses.last.x, FoxPose.home);
     expect(poses.last.isStartled, isFalse);
+  });
+
+  test('the light follows the clock', () {
+    CampTime at(int hour, [int minute = 0]) =>
+        CampTime.at(DateTime(2027, 1, 1, hour, minute));
+    expect(at(0), CampTime.night);
+    expect(at(4, 59), CampTime.night);
+    expect(at(5), CampTime.dawn);
+    expect(at(8), CampTime.day);
+    expect(at(16, 59), CampTime.day);
+    expect(at(17), CampTime.dusk);
+    expect(at(20), CampTime.night);
   });
 }

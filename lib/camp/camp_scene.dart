@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/progress_provider.dart';
 import 'camp_art.dart';
+import 'camp_time.dart';
 
 /// The size of the scene in its own pixels.
 const _scene = Size(130, 72);
@@ -11,32 +14,44 @@ const _scene = Size(130, 72);
 const _step = Duration(milliseconds: 125);
 
 /// The campsite at the top of a screen, reaching under the status bar.
-class CampScene extends StatelessWidget {
+class CampScene extends ConsumerWidget {
   const CampScene({super.key, required this.child});
 
   /// Shown over the sky.
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0xFF2A2140),
-    child: SafeArea(
-      bottom: false,
-      child: Stack(
-        children: [
-          AspectRatio(
-            aspectRatio: _scene.aspectRatio,
-            child: const _LiveScene(),
-          ),
-          Positioned(left: 20, right: 20, top: 12, child: child),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final time = ref.watch(campTimeProvider);
+    final arrived = {...?ref.watch(progressProvider)?.arrivedVisitors};
+    return ColoredBox(
+      color: time.sky,
+      child: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            AspectRatio(
+              aspectRatio: _scene.aspectRatio,
+              child: _LiveScene(
+                time,
+                hasOwl: arrived.contains('owl'),
+                hasStag: arrived.contains('stag'),
+              ),
+            ),
+            Positioned(left: 20, right: 20, top: 12, child: child),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LiveScene extends StatefulWidget {
-  const _LiveScene();
+  const _LiveScene(this.time, {required this.hasOwl, required this.hasStag});
+
+  final CampTime time;
+  final bool hasOwl;
+  final bool hasStag;
 
   @override
   State<_LiveScene> createState() => _LiveSceneState();
@@ -96,15 +111,16 @@ class _LiveSceneState extends State<_LiveScene> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          const Image(
-            image: AssetImage('assets/sprites/scene.png'),
+          Image(
+            image: AssetImage('assets/sprites/scene_${widget.time.name}.png'),
+            gaplessPlayback: true,
             fit: BoxFit.fill,
             filterQuality: FilterQuality.none,
             excludeFromSemantics: true,
           ),
           RepaintBoundary(
             child: CustomPaint(
-              painter: _ScenePainter(_tick, () => _startledAt),
+              painter: _ScenePainter(widget, _tick, () => _startledAt),
             ),
           ),
           Positioned(
@@ -180,8 +196,10 @@ class FoxPose {
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this._tick, this._startledAt) : super(repaint: _tick);
+  _ScenePainter(this._camp, this._tick, this._startledAt)
+    : super(repaint: _tick);
 
+  final _LiveScene _camp;
   final ValueNotifier<int> _tick;
   final int? Function() _startledAt;
 
@@ -210,6 +228,73 @@ class _ScenePainter extends CustomPainter {
       _paint..color = color,
     );
 
+    if (_camp.time.isDark) {
+      _drawStars(dot, tick);
+    } else {
+      _drawClouds(canvas, tick);
+    }
+
+    final flicker = tick ~/ 2;
+    // Daylight hides the glow of the fire.
+    if (_camp.time != CampTime.day) {
+      _glow(dot, 15 + flicker % 2, const Color(0xFF7A6A30));
+      _glow(dot, 8 + flicker * 3 % 5 ~/ 2, const Color(0xFFB98A36));
+    }
+    // The owl sits on top of the tent, and sleeps by day.
+    if (_camp.hasOwl) {
+      final awake = _camp.time.isDark && tick % 41 < 40;
+      (awake ? owlAwake : owlAsleep).draw(canvas, 31, 31);
+    }
+    if (_camp.hasStag) {
+      final stag = tick % 45 == 44
+          ? stagBlinking
+          : tick % 70 >= 66
+          ? stagListening
+          : stagStanding;
+      stag.draw(canvas, 4, 48);
+    }
+    fireFrames[flicker % fireFrames.length].draw(canvas, 57, 51);
+    if (tick > 0) {
+      for (var i = 0; i < 3; i++) {
+        final age = (tick + i * 7) % 21;
+        if (age < 13) {
+          dot(
+            63 + i * 2 + (age ~/ 3 + i) % 3 - 1,
+            50 - age,
+            age < 7 ? const Color(0xFFFFD35C) : const Color(0xFFE8443A),
+          );
+        }
+      }
+    }
+
+    for (final (i, (x, y)) in _fireflies.indexed) {
+      if (!_camp.time.isDark) break;
+      final phase = (tick + i * 17) % 56;
+      if (phase > 26) continue;
+      dot(
+        x + phase ~/ 5,
+        y - [0, 1, 2, 1, 0, 1][phase ~/ 5],
+        phase % 8 < 5 ? const Color(0xFFE6F58A) : const Color(0xFF8FA84E),
+      );
+    }
+
+    final startledAt = _startledAt();
+    final fox = FoxPose.at(tick, startledAt == null ? null : tick - startledAt);
+    final art = fox.art;
+    if (art == null) return;
+    art.draw(
+      canvas,
+      fox.x,
+      FoxPose.ground - art.rows.length - fox.lift,
+      flipped: fox.flipped,
+    );
+    if (fox.isStartled) surprise.draw(canvas, fox.x + 9, 41);
+  }
+
+  void _drawStars(
+    void Function(int x, int y, Color color, [int width]) dot,
+    int tick,
+  ) {
     for (final (i, (x, y)) in _stars.indexed) {
       // Each star keeps its own time, so they never blink together.
       final phase = (tick + i * 13) % (24 + i % 5 * 6);
@@ -237,45 +322,14 @@ class _ScenePainter extends CustomPainter {
         );
       }
     }
+  }
 
-    final flicker = tick ~/ 2;
-    _glow(dot, 15 + flicker % 2, const Color(0xFF7A6A30));
-    _glow(dot, 8 + flicker * 3 % 5 ~/ 2, const Color(0xFFB98A36));
-    fireFrames[flicker % fireFrames.length].draw(canvas, 57, 51);
-    if (tick > 0) {
-      for (var i = 0; i < 3; i++) {
-        final age = (tick + i * 7) % 21;
-        if (age < 13) {
-          dot(
-            63 + i * 2 + (age ~/ 3 + i) % 3 - 1,
-            50 - age,
-            age < 7 ? const Color(0xFFFFD35C) : const Color(0xFFE8443A),
-          );
-        }
-      }
+  /// Clouds cross the sky in a few minutes.
+  void _drawClouds(Canvas canvas, int tick) {
+    for (final (i, (x, y)) in const [(20, 24), (76, 29), (128, 22)].indexed) {
+      final cloud = clouds[i % clouds.length];
+      cloud.draw(canvas, (x + tick ~/ 12) % 160 - 20, y);
     }
-
-    for (final (i, (x, y)) in _fireflies.indexed) {
-      final phase = (tick + i * 17) % 56;
-      if (phase > 26) continue;
-      dot(
-        x + phase ~/ 5,
-        y - [0, 1, 2, 1, 0, 1][phase ~/ 5],
-        phase % 8 < 5 ? const Color(0xFFE6F58A) : const Color(0xFF8FA84E),
-      );
-    }
-
-    final startledAt = _startledAt();
-    final fox = FoxPose.at(tick, startledAt == null ? null : tick - startledAt);
-    final art = fox.art;
-    if (art == null) return;
-    art.draw(
-      canvas,
-      fox.x,
-      FoxPose.ground - art.rows.length - fox.lift,
-      flipped: fox.flipped,
-    );
-    if (fox.isStartled) surprise.draw(canvas, fox.x + 9, 41);
   }
 
   /// A flat oval of firelight on the grass.
@@ -293,5 +347,5 @@ class _ScenePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ScenePainter old) => false;
+  bool shouldRepaint(_ScenePainter old) => _camp != old._camp;
 }

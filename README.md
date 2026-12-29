@@ -29,7 +29,7 @@ There is no iPhone version yet.
   day a color, a score out of 10 and a note, or just one of them. A small dark square
   marks the days that have a note.
 - **Watch your camp grow.** See your level, your streaks and your visitors. The fox is a
-  little shy, so try tapping it.
+  little shy, so try tapping it. The sky follows your clock, from sunrise to night.
 
 ## How the game works
 
