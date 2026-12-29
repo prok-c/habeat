@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../analytics/analytics_button.dart';
 import '../camp/camp_scene.dart';
 import '../core/dates.dart';
 import '../core/pixel.dart';
@@ -170,6 +171,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   onTap: () => showLogForm(context, year: day.year),
                   child: Text('Create a log for ${day.year}'),
                 ),
+              const AnalyticsButton(),
             ],
           ),
         ),

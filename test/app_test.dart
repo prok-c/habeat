@@ -599,6 +599,23 @@ void main() {
     expect(alerts.upcoming, isEmpty);
   });
 
+  testWidgets('Routine and Logs end with a way to the analytics', (
+    tester,
+  ) async {
+    await open(tester, study);
+    for (final tab in ['Routine', 'Logs']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('View full analytics'), 100);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View full analytics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Analytics'), findsOneWidget, reason: tab);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('every screen fits a small phone with large text', (
     tester,
   ) async {

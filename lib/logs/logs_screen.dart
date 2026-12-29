@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../analytics/analytics_button.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -65,6 +66,7 @@ class LogsScreen extends ConsumerWidget {
             child: const Center(child: PixelIcon('add')),
           ),
         ),
+        const AnalyticsButton(),
       ],
     );
   }
