@@ -22,11 +22,10 @@ Future<void> main() async {
   });
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
-  final options = firebaseOptions;
-  final cloud = options == null
+  final cloud = googleServerClientId.isEmpty
       ? null
       : await FirebaseCloud.start(
-          options,
+          firebaseOptions,
           serverClientId: googleServerClientId,
         );
   runApp(
