@@ -29,7 +29,8 @@ There is no iPhone version yet.
   day a color, a score out of 10 and a note, or just one of them. A small dark square
   marks the days that have a note.
 - **Watch your camp grow.** See your level, your streaks and your visitors. The sky
-  follows your clock, from sunrise to night. Try tapping it, and the animals too.
+  follows your clock, from sunrise to night. Try tapping it, and the
+  animals too. Choose up to three visitors to stay at your camp.
 
 ## How the game works
 

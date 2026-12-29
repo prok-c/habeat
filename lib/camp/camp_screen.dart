@@ -11,6 +11,7 @@ import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../saves/saver.dart';
 import 'camp_scene.dart';
+import 'visitors/visitor_picker.dart';
 
 /// The score: level, fire, habit streaks and the animals that have come.
 class CampScreen extends ConsumerWidget {
@@ -60,21 +61,7 @@ class CampScreen extends ConsumerWidget {
               for (final id in current)
                 if (activities[id] case final activity?)
                   _HabitRow(activity, progress.habits[id] ?? const Streak()),
-              const SectionTitle('Visitors'),
-              Row(
-                spacing: 12,
-                children: [
-                  for (final MapEntry(key: animal, value: days)
-                      in visitors.entries)
-                    Expanded(
-                      child: _Visitor(
-                        animal,
-                        days: days,
-                        arrived: progress.fire.best >= days,
-                      ),
-                    ),
-                ],
-              ),
+              VisitorPicker(progress),
             ],
           ),
         ),
@@ -166,36 +153,6 @@ class _HabitRow extends StatelessWidget {
               textAlign: TextAlign.right,
               style: quietStyle,
             ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _Visitor extends StatelessWidget {
-  const _Visitor(this.animal, {required this.days, required this.arrived});
-
-  final String animal;
-  final int days;
-  final bool arrived;
-
-  @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Panel(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-      child: Column(
-        children: [
-          Sprite(
-            animal,
-            size: 64,
-            color: arrived ? null : AppColors.background,
-          ),
-          const SizedBox(height: 8),
-          Text('${animal[0].toUpperCase()}${animal.substring(1)}'),
-          Text(
-            arrived ? 'Here' : '$days days',
-            style: quietStyle.copyWith(color: arrived ? AppColors.green : null),
           ),
         ],
       ),
