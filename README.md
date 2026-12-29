@@ -4,8 +4,8 @@ Habeat turns your habits into a cosy pixel-art campsite. Tick off your day, keep
 your campfire burning, and see who comes to visit.
 
 <p align="center">
-  <img src="docs/images/today.png" width="24%" alt="Today: the campsite, a streak of 8 days and three quests to tick off">
-  <img src="docs/images/focus.png" width="24%" alt="Focus: a timer counting down from 25 minutes">
+  <img src="docs/images/today.png" width="24%" alt="Routine: the campsite, a streak of 8 days and today's three quests">
+  <img src="docs/images/focus.png" width="24%" alt="Pomodoro: a timer set to 25 minutes of focus and a 5-minute break">
   <img src="docs/images/year.png" width="24%" alt="A log: a year of days colored red, orange and green">
   <img src="docs/images/camp.png" width="24%" alt="Camp: your level, habit streaks and a visiting fox">
 </p>
@@ -48,8 +48,8 @@ You never lose XP, and days with nothing planned don't put your fire out.
 - **They save by themselves.** "Saved!" appears in the corner every minute, and there's
   a Save button in Camp for peace of mind.
 - **It works offline.** You don't need an account to use the app.
-- **You can keep them when you change phones.** Tap **Sign in with Google** at the bottom
-  of Camp, then do the same on the new phone.
+- **You can keep them when you change phones.** Tap the person icon in the top
+  left, choose **Sign in with Google**, then do the same on the new phone.
 - **They stay private from other people who use the app.** Nobody else can open them. They
   aren't end-to-end encrypted, so whoever runs Habeat's database could technically read
   records that are saved online.

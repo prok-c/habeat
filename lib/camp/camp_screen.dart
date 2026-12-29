@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../account/cloud_panel.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import '../game/progress.dart';
 import '../game/progress_provider.dart';
+import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../saves/saver.dart';
@@ -34,6 +34,8 @@ class CampScreen extends ConsumerWidget {
         CampScene(
           child: Row(
             children: [
+              const ProfileButton(),
+              const SizedBox(width: 4),
               Expanded(child: Text('Camp', style: text.headlineLarge)),
               FilledButton(
                 onPressed: ref.read(saverProvider.notifier).save,
@@ -72,7 +74,6 @@ class CampScreen extends ConsumerWidget {
                     ),
                 ],
               ),
-              const CloudPanel(),
             ],
           ),
         ),

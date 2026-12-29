@@ -10,7 +10,6 @@ import 'focus/focus_screen.dart';
 import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'logs/logs_screen.dart';
-import 'routine/routine_screen.dart';
 import 'saves/save_sign.dart';
 import 'today/today_screen.dart';
 
@@ -38,7 +37,8 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  var _tab = 0;
+  /// Opens on Routine, which shows today.
+  var _tab = 1;
   String? _focusActivity;
 
   @override
@@ -69,32 +69,29 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: switch (_tab) {
-      0 => TodayScreen(
-        onEditRoutine: () => setState(() => _tab = 3),
+      0 => const CampScreen(),
+      1 => TodayScreen(
         onFocus: (activityId) => setState(() {
           _focusActivity = activityId;
-          _tab = 1;
+          _tab = 3;
         }),
       ),
-      1 => SafeArea(
+      2 => const SafeArea(child: LogsScreen()),
+      _ => SafeArea(
         child: FocusScreen(
           activityId: _focusActivity,
           onActivityChanged: (id) => setState(() => _focusActivity = id),
         ),
       ),
-      2 => const SafeArea(child: LogsScreen()),
-      3 => const SafeArea(child: RoutineScreen()),
-      _ => const CampScreen(),
     },
     bottomNavigationBar: NavigationBar(
       selectedIndex: _tab,
       onDestinationSelected: (tab) => setState(() => _tab = tab),
       destinations: const [
-        NavigationDestination(icon: PixelIcon('today'), label: 'Today'),
-        NavigationDestination(icon: PixelIcon('focus'), label: 'Focus'),
-        NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
-        NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
         NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
+        NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
+        NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
+        NavigationDestination(icon: PixelIcon('focus'), label: 'Pomodoro'),
       ],
     ),
   );
