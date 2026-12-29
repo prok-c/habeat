@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../account/cloud_panel.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -71,6 +72,7 @@ class CampScreen extends ConsumerWidget {
                     ),
                 ],
               ),
+              const CloudPanel(),
             ],
           ),
         ),

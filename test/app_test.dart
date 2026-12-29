@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habeat/account/account.dart';
 import 'package:habeat/app.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
-import 'package:habeat/data/providers.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          docStoreProvider.overrideWithValue(store),
+          localStoreProvider.overrideWithValue(store),
           todayProvider.overrideWithValue(today),
           focusAlertsProvider.overrideWithValue(alerts),
           nowProvider.overrideWithValue(now),

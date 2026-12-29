@@ -1,0 +1,79 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/doc_store.dart';
+
+class Account {
+  const Account({required this.uid, required this.email});
+
+  final String uid;
+  final String email;
+}
+
+/// Signing in and the online copy that comes with it.
+abstract interface class Cloud {
+  /// Who is signed in on this phone, also when offline.
+  Account? get account;
+
+  /// Null when the person backs out.
+  Future<Account?> signIn();
+
+  /// Also removes the records from this phone. They stay in the cloud.
+  Future<void> signOut();
+
+  /// Whether every change has reached the cloud.
+  Future<bool> isSynced();
+
+  DocStore storeOf(Account account);
+
+  /// Adds records to the account and waits until they arrive.
+  Future<void> upload(Account account, Map<String, Fields> docs);
+}
+
+/// Null in builds without a Firebase project.
+final cloudProvider = Provider<Cloud?>((ref) => null);
+
+/// The records of someone who isn't signed in. Set in `main`, or per test.
+final localStoreProvider = Provider<LocalDocStore>(
+  (ref) => throw UnimplementedError('localStoreProvider must be overridden'),
+);
+
+/// The signed-in account. It changes only once the phone's own records have
+/// been moved to the cloud, so nothing disappears on signing in.
+class AccountKeeper extends Notifier<Account?> {
+  Cloud get _cloud => ref.read(cloudProvider)!;
+
+  @override
+  Account? build() => ref.watch(cloudProvider)?.account;
+
+  /// False when the person backs out.
+  Future<bool> signIn() async {
+    final local = ref.read(localStoreProvider);
+    final account = await _cloud.signIn();
+    if (account == null) return false;
+    try {
+      await _cloud.upload(account, {...local.docs});
+    } on Object {
+      await _cloud.signOut();
+      rethrow;
+    }
+    await local.clear();
+    state = account;
+    return true;
+  }
+
+  Future<void> signOut() async {
+    // Off the account first, so no screen reads it while it is being cleared.
+    final account = state;
+    state = null;
+    try {
+      await _cloud.signOut();
+    } on Object {
+      state = account;
+      rethrow;
+    }
+  }
+}
+
+final accountProvider = NotifierProvider<AccountKeeper, Account?>(
+  AccountKeeper.new,
+);

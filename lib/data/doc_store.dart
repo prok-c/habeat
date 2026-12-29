@@ -37,9 +37,16 @@ String newId() {
   return List.generate(20, (_) => chars[random.nextInt(chars.length)]).join();
 }
 
-class MemoryDocStore implements DocStore {
+/// A store on this phone only, which can hand over its records.
+abstract interface class LocalDocStore implements DocStore {
+  Map<String, Fields> get docs;
+  Future<void> clear();
+}
+
+class MemoryDocStore implements LocalDocStore {
   MemoryDocStore([Map<String, Fields>? docs]) : docs = docs ?? {};
 
+  @override
   final Map<String, Fields> docs;
 
   /// The path that changed.
@@ -80,6 +87,12 @@ class MemoryDocStore implements DocStore {
     docs.removeWhere((key, _) => key == path || key.startsWith('$path/'));
     _changes.add(path);
     await persist();
+  }
+
+  @override
+  Future<void> clear() async {
+    docs.clear();
+    await save();
   }
 
   @override
