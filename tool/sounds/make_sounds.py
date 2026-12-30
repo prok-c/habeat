@@ -398,6 +398,105 @@ def night():
     return song.mix()
 
 
+# --- Background sounds ------------------------------------------------------
+#
+# These play for hours, so the end has to run straight into the start. Noise made
+# from its spectrum goes round without a seam, and what is placed near the end
+# carries on at the beginning.
+
+
+def whole(length):
+    """The nearest length that fills whole AAC blocks, so none is added."""
+    return (round(length * RATE / 1024) * 1024 + 0.5) / RATE
+
+
+def turned(sides):
+    """Moves the start to a calm spot, where the joint can't click."""
+    height = np.sum(np.abs(sides), axis=0)
+    around_it = np.fft.rfft(height) * np.conj(np.fft.rfft(np.ones(64), len(height)))
+    calm = np.fft.irfft(around_it, len(height))
+    return np.roll(sides, -int(np.argmin(calm)) - 32, axis=1)
+
+
+def around(length, shape):
+    """Noise that repeats without a seam. [shape] says how loud each pitch is."""
+    size = len(seconds(length))
+    spectrum = np.fft.rfft(random.standard_normal(size))
+    out = np.fft.irfft(spectrum * shape(np.fft.rfftfreq(size, 1 / RATE)), size)
+    return out / np.std(out)
+
+
+def between(start, end, steep=2):
+    """A spectrum that is loud from [start] to [end] hertz and fades outside."""
+    return lambda f: 1 / np.sqrt(
+        (1 + (start / np.maximum(f, 1e-3)) ** (2 * steep)) * (1 + (f / end) ** (2 * steep))
+    )
+
+
+def brown_noise(fall=1.0):
+    """A deep, steady rush. A smaller [fall] is clearer and less muffled.
+
+    With 1, each octave is 6 dB quieter than the one below: true brown noise.
+    """
+
+    def shape(f):
+        # Below 40 Hz there is nothing to hear, only work for the speaker.
+        return between(40, 12000, 1)(f) / np.maximum(f, 1) ** fall
+
+    # Mostly the same on both sides, or it feels hollow in headphones.
+    length = whole(60)
+    middle = around(length, shape)
+    return turned(np.stack([middle + 0.5 * around(length, shape) for _ in range(2)]))
+
+
+def campfire(crackles=9, snaps=0.25, glow=0.006):
+    """Dry wood popping. No hiss or roar that swells, as that sounds like wind.
+
+    [crackles] and [snaps] are how many there are a second, and [glow] is how
+    loud the low, even warmth beneath them is.
+    """
+    length = whole(150)
+    sides = np.stack([glow * around(length, between(60, 170)) for _ in range(2)])
+
+    def pop(at, loud, side, pitch, fade):
+        t = seconds(0.05)
+        # Wood is a small hollow thing: a click that rings at two pitches.
+        ring = np.sin(2 * np.pi * pitch * t) + 0.5 * np.sin(2 * np.pi * 2.3 * pitch * t)
+        body = (0.5 * noise(0.05) * np.exp(-t / fade * 2) + ring) * np.exp(-t / fade)
+        places = (int(at * RATE) + np.arange(len(t))) % sides.shape[1]
+        sides[0, places] += loud * np.sqrt((1 - side) / 2) * body
+        sides[1, places] += loud * np.sqrt((1 + side) / 2) * body
+
+    # Crackles come in little runs, from one spot in the fire.
+    runs = random.uniform(0, length, int(length * crackles / 3))
+    for start in runs:
+        side, pitch = random.uniform(-0.6, 0.6), random.uniform(900, 3800)
+        at, loud = start, min(0.4, 0.05 * (1 + random.pareto(1.8)))
+        for _ in range(random.geometric(1 / 3)):
+            tone_of_it = pitch * random.uniform(0.7, 1.5)
+            pop(at, loud * random.uniform(0.3, 1), side, tone_of_it, random.uniform(0.0004, 0.002))
+            at += random.exponential(0.045)
+    for at in random.uniform(0, length, int(length * snaps)):
+        side, loud = random.uniform(-0.4, 0.4), random.uniform(0.35, 0.8)
+        pop(at, loud, side, random.uniform(450, 1100), random.uniform(0.003, 0.006))
+        # Splinters follow the snap.
+        for _ in range(random.integers(2, 8)):
+            later = at + random.exponential(0.09)
+            pop(later, loud * random.uniform(0.1, 0.4), side, random.uniform(1200, 4500), 0.0012)
+    # The open air answers a little, or each pop sounds glued to the ear.
+    t = seconds(0.25)
+    size = sides.shape[1]
+    for i in range(2):
+        air = low(noise(0.25) * np.exp(-t * 22), 2500)
+        air *= 0.35 / np.sqrt(np.sum(air**2))
+        sides[i] += np.fft.irfft(np.fft.rfft(sides[i]) * np.fft.rfft(air, size), size)
+    sides = np.fft.irfft(
+        np.fft.rfft(sides) * between(50, 9000, 1)(np.fft.rfftfreq(size, 1 / RATE)), size
+    )
+    # Rounds off the loudest snaps, so that nobody jumps.
+    return turned(np.tanh(sides * 2.2))
+
+
 # --- Files -----------------------------------------------------------------
 
 
@@ -435,5 +534,5 @@ if __name__ == "__main__":
         write(effect(), EFFECTS / f"{effect.__name__}.wav", peak, "-ar", "22050")
     for alert in (focus_done, break_over):
         write(alert(), ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
-    for song, peak in ((morning, 0.8), (night, 0.6)):
+    for song, peak in ((morning, 0.8), (night, 0.6), (campfire, 0.8), (brown_noise, 0.4)):
         write(song(), MUSIC / f"{song.__name__}.m4a", peak, "-c:a", "aac", "-b:a", "96k")

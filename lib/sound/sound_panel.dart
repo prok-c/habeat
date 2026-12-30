@@ -6,7 +6,7 @@ import '../core/theme.dart';
 import 'sound_effects.dart';
 import 'sound_settings.dart';
 
-/// Turns sounds and music on and off, and sets how loud they are.
+/// Turns sounds on and off, and sets how loud they are.
 class SoundPanel extends ConsumerWidget {
   const SoundPanel({super.key});
 
@@ -30,10 +30,20 @@ class SoundPanel extends ConsumerWidget {
                 onSettled: sample,
               ),
               const SizedBox(height: 8),
-              _LevelControl(
-                'Music',
-                level: settings.music,
-                onChanged: notifier.setMusic,
+              const Text('Background'),
+              const SizedBox(height: 4),
+              const BackgroundPicker(),
+              if (settings.background != Background.off)
+                _VolumeSlider(
+                  'Background',
+                  volume: settings.backgroundVolume,
+                  onChanged: notifier.setBackgroundVolume,
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                'It plays while Habeat is open, and with the screen off while '
+                'you focus. Breaks are quiet.',
+                style: quietStyle,
               ),
               const SizedBox(height: 8),
               const Text(
@@ -43,6 +53,29 @@ class SoundPanel extends ConsumerWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Chooses what plays in the background. Also on the Pomodoro tab.
+class BackgroundPicker extends ConsumerWidget {
+  const BackgroundPicker({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chosen = ref.watch(soundSettingsProvider.select((s) => s.background));
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final background in Background.values)
+          ChoiceChip(
+            label: Text(background.label),
+            selected: background == chosen,
+            onSelected: (_) => ref
+                .read(soundSettingsProvider.notifier)
+                .setBackground(background),
+          ),
       ],
     );
   }
@@ -82,17 +115,39 @@ class _LevelControl extends StatelessWidget {
         ),
       ),
       if (level.isOn)
-        Slider(
-          value: level.volume.toDouble(),
-          max: SoundLevel.maxVolume.toDouble(),
-          divisions: SoundLevel.maxVolume,
-          label: '${level.volume}',
-          semanticFormatterCallback: (volume) =>
-              '$label volume ${volume.round()}',
-          onChanged: (volume) =>
-              onChanged(level.copyWith(volume: volume.round())),
-          onChangeEnd: (_) => onSettled?.call(),
+        _VolumeSlider(
+          label,
+          volume: level.volume,
+          onChanged: (volume) => onChanged(level.copyWith(volume: volume)),
+          onSettled: onSettled,
         ),
     ],
+  );
+}
+
+class _VolumeSlider extends StatelessWidget {
+  const _VolumeSlider(
+    this.label, {
+    required this.volume,
+    required this.onChanged,
+    this.onSettled,
+  });
+
+  final String label;
+  final int volume;
+  final ValueChanged<int> onChanged;
+
+  /// Called once a choice is made.
+  final VoidCallback? onSettled;
+
+  @override
+  Widget build(BuildContext context) => Slider(
+    value: volume.toDouble(),
+    max: SoundLevel.maxVolume.toDouble(),
+    divisions: SoundLevel.maxVolume,
+    label: '$volume',
+    semanticFormatterCallback: (volume) => '$label volume ${volume.round()}',
+    onChanged: (volume) => onChanged(volume.round()),
+    onChangeEnd: (_) => onSettled?.call(),
   );
 }

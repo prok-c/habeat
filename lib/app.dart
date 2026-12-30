@@ -16,7 +16,7 @@ import 'guide/guide_screen.dart';
 import 'guide/guide_seen.dart';
 import 'logs/logs_screen.dart';
 import 'saves/save_sign.dart';
-import 'sound/music_keeper.dart';
+import 'sound/background_keeper.dart';
 import 'sound/sound_effects.dart';
 import 'today/today_screen.dart';
 
@@ -52,7 +52,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void initState() {
     super.initState();
     ref.listenManual(focusKeeperProvider, (_, _) {});
-    ref.listenManual(musicKeeperProvider, (_, _) {});
+    ref.listenManual(backgroundKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });

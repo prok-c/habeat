@@ -38,29 +38,73 @@ class SoundLevel {
   Map<String, Object> toJson() => {'on': isOn, 'volume': volume};
 }
 
+/// What plays in the background, one at a time.
+enum Background {
+  off('Off'),
+  music('Music'),
+  campfire('Campfire'),
+  brownNoise('Brown noise');
+
+  const Background(this.label);
+
+  final String label;
+}
+
 @immutable
 class SoundSettings {
   const SoundSettings({
     this.effects = const SoundLevel(isOn: true, volume: 7),
     // Off until asked for, so the app never surprises a quiet room.
-    this.music = const SoundLevel(isOn: false, volume: 6),
+    this.background = Background.off,
+    this.backgroundVolume = 6,
   });
 
   factory SoundSettings.fromJson(Object? json) {
     const usual = SoundSettings();
     if (json is! Map) return usual;
+    // Before there was a choice, there was only music, on or off.
+    final music = SoundLevel.fromJson(
+      json['music'],
+      SoundLevel(isOn: false, volume: usual.backgroundVolume),
+    );
     return SoundSettings(
       effects: SoundLevel.fromJson(json['effects'], usual.effects),
-      music: SoundLevel.fromJson(json['music'], usual.music),
+      background:
+          Background.values.asNameMap()[json['background']] ??
+          (music.isOn ? Background.music : usual.background),
+      backgroundVolume: music.volume,
     );
   }
 
   final SoundLevel effects;
-  final SoundLevel music;
+  final Background background;
+
+  /// From 0 to [SoundLevel.maxVolume], shared by every background sound.
+  final int backgroundVolume;
+
+  double get backgroundLoudness => SoundLevel(
+    isOn: background != Background.off,
+    volume: backgroundVolume,
+  ).loudness;
+
+  SoundSettings copyWith({
+    SoundLevel? effects,
+    Background? background,
+    int? backgroundVolume,
+  }) => SoundSettings(
+    effects: effects ?? this.effects,
+    background: background ?? this.background,
+    backgroundVolume: backgroundVolume ?? this.backgroundVolume,
+  );
 
   Map<String, Object> toJson() => {
     'effects': effects.toJson(),
-    'music': music.toJson(),
+    'background': background.name,
+    // Named and shaped as in older versions, so their files still work.
+    'music': SoundLevel(
+      isOn: background == Background.music,
+      volume: backgroundVolume,
+    ).toJson(),
   };
 }
 
@@ -104,11 +148,13 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
   @override
   SoundSettings build() => ref.watch(soundFileProvider).settings;
 
-  void setEffects(SoundLevel effects) =>
-      _set(SoundSettings(effects: effects, music: state.music));
+  void setEffects(SoundLevel effects) => _set(state.copyWith(effects: effects));
 
-  void setMusic(SoundLevel music) =>
-      _set(SoundSettings(effects: state.effects, music: music));
+  void setBackground(Background background) =>
+      _set(state.copyWith(background: background));
+
+  void setBackgroundVolume(int volume) =>
+      _set(state.copyWith(backgroundVolume: volume));
 
   void _set(SoundSettings settings) {
     state = settings;

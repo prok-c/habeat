@@ -434,11 +434,15 @@ void main() {
     await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Export'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
     expect(shared!['habeat-everything.json'], contains('Study'));
 
     Future<void> delete(String answer) async {
+      await tester.ensureVisible(find.text('Delete account'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(answer));
@@ -651,11 +655,19 @@ void main() {
     await tester.tap(find.text('Pomodoro').last);
     await tester.pumpAndSettle();
     expect(find.text('Break. You earned 4 XP'), findsOneWidget);
+    await tester.ensureVisible(
+      find.text('1 session', skipOffstage: false).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('1 session'), findsNWidgets(2));
 
     await tester.pump(const Duration(minutes: 7));
     await tester.pumpAndSettle();
     expect(find.text('Start'), findsOneWidget);
+    await tester.ensureVisible(
+      find.text('1 session', skipOffstage: false).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('1 session'), findsNWidgets(2));
     expect(store.docs.keys, isNot(contains('timer/current')));
   });
@@ -733,7 +745,11 @@ void main() {
       expect(tester.takeException(), isNull, reason: tab);
       await tester.tap(find.byTooltip('Profile and settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with Google'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Sign in with Google'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(tester.takeException(), isNull, reason: 'Profile');
       await tester.pageBack();
       await tester.pumpAndSettle();
