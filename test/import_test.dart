@@ -208,7 +208,10 @@ void main() {
         ],
       );
       final progress = container.listen(progressProvider, (_, _) {});
-      await pumpEventQueue();
+      // The more logs there are, the longer it takes to load them all.
+      for (var i = 0; i < 20 && progress.read() == null; i++) {
+        await pumpEventQueue();
+      }
       return progress.read()!;
     }
 
@@ -260,6 +263,9 @@ void main() {
             name.startsWith('streak-') && !name.contains('tick'),
           );
         }
+        final everything = await progressOf('everything', today);
+        expect(everything.arrivedVisitors, hasLength(visitors.length));
+        expect(everything.fire.current, 1000);
         final onAndOff = await progressOf('on-and-off', today);
         expect(onAndOff.fire.best, lessThan(200));
       }
