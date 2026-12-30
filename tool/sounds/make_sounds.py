@@ -215,9 +215,31 @@ def hedgehog():
     return line((0, 1, sniff(0.09, 900, 3000)), (0.13, 1, sniff(0.09, 1100, 3400)), (0.28, 0.35, roll))
 
 
-def firefly():
-    """A shimmer that swells and fades."""
-    return echo(tune(["E6", "B6", "E7", "G#7", "E7"], 0.09, 0.7, BELL, 5), 0.18, 0.3, 2)
+def cat():
+    """A short meow that rises and falls, then a purr."""
+    length = 0.42
+    t = np.linspace(0, 1, len(seconds(length)))
+    pitch = np.interp(t, [0, 0.3, 0.6, 1], [520, 830, 780, 480])
+    # Opens its mouth: the overtones come in and go again.
+    closed, wide = tone(pitch, length, SOFT), tone(pitch, length, {1: 0.6, 2: 0.9, 3: 0.7, 4: 0.35})
+    open_ = np.sin(np.pi * t) ** 1.5
+    meow = edges((closed * (1 - open_) + wide * open_) * np.sin(np.pi * t) ** 0.5, 0.03, 0.08)
+    p = seconds(1.2)
+    purr = tone(92, 1.2, {1: 1, 2: 0.8, 3: 0.6, 4: 0.4, 5: 0.3}) * (0.5 + 0.5 * np.sin(2 * np.pi * 23 * p))
+    return line((0, 1, meow), (0.6, 0.22, edges(purr * np.sin(np.pi * p / 1.2), 0.1, 0.2)))
+
+
+def elephant():
+    """A small trumpet call, and water falling."""
+    # Its own noise, so that the sounds made after it stay as they are.
+    own = np.random.default_rng(500)
+    length = 0.6
+    t = np.linspace(0, 1, len(seconds(length)))
+    pitch = np.interp(t, [0, 0.2, 0.7, 1], [430, 690, 740, 560]) * (1 + 0.02 * np.sin(2 * np.pi * 28 * t * length))
+    call = tone(pitch, length, {1: 0.7, 2: 1, 3: 0.8, 4: 0.6, 5: 0.4, 6: 0.25}) * np.sin(np.pi * t) ** 0.4
+    s = seconds(1.3)
+    spray = band(own.standard_normal(len(s)), 1800, 6500) * np.sin(np.pi * s / 1.3) ** 2
+    return line((0, 0.35, edges(call, 0.03, 0.08)), (0.45, 0.4, edges(spray)))
 
 
 def squirrel():
@@ -550,8 +572,8 @@ def write(sound, target, peak, *options):
 EFFECT_PEAKS = {
     tap: 0.25, tick: 0.45, untick: 0.4, log: 0.45, save: 0.4, level_up: 0.7,
     visitor: 0.65, fire: 0.6, fox: 0.4, owl: 0.65, stag: 0.8, star: 0.4,
-    birds: 0.35, focus_start: 0.65, rabbit: 0.5, hedgehog: 0.45, firefly: 0.4,
-    squirrel: 0.45,
+    birds: 0.35, focus_start: 0.65, rabbit: 0.5, hedgehog: 0.45, squirrel: 0.45,
+    cat: 0.45, elephant: 0.5,
 }  # fmt: skip
 
 if __name__ == "__main__":
