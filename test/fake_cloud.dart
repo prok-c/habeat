@@ -18,16 +18,21 @@ class FakeCloud implements Cloud {
   Account? account;
 
   @override
-  Future<Account?> signIn() async => account = me;
-
-  @override
   Future<void> signOut() async => account = null;
 
-  /// Whether the person goes through with the Google prompt.
+  /// Whether Google's prompt ends with an account.
   var confirms = true;
 
   @override
-  Future<bool> confirmIdentity() async => confirms;
+  Future<Account> signIn() async {
+    await confirmIdentity();
+    return account = me;
+  }
+
+  @override
+  Future<void> confirmIdentity() async {
+    if (!confirms) throw const GoogleStopped('[16] Account reauth failed.');
+  }
 
   @override
   Future<void> deleteAccount() async {

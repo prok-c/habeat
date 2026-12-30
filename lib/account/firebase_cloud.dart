@@ -40,33 +40,28 @@ class FirebaseCloud implements Cloud {
   };
 
   @override
-  Future<Account?> signIn() async {
-    final credential = await _askGoogle();
-    if (credential == null) return null;
-    await _auth.signInWithCredential(credential);
-    return account;
+  Future<Account> signIn() async {
+    await _auth.signInWithCredential(await _askGoogle());
+    return account!;
   }
 
-  /// Null when the person backs out.
-  Future<AuthCredential?> _askGoogle() async {
+  Future<AuthCredential> _askGoogle() async {
     try {
       final google = await (await _google).authenticate();
       return GoogleAuthProvider.credential(
         idToken: google.authentication.idToken,
       );
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled) return null;
-      rethrow;
+      // "Canceled" often means a wrong setup, so it must not pass in silence.
+      throw GoogleStopped(error.description ?? error.code.name);
     }
   }
 
   @override
-  Future<bool> confirmIdentity() async {
+  Future<void> confirmIdentity() async {
     final credential = await _askGoogle();
-    if (credential == null) return false;
     // Fails for any other account than the one signed in.
     await _auth.currentUser!.reauthenticateWithCredential(credential);
-    return true;
   }
 
   @override

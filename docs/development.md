@@ -180,6 +180,11 @@ format the Play Store takes. The build number goes up by itself, as Google Play 
 Google Play signs the app again with a key of its own, so the copy from the store and the
 APK can't update each other.
 
+Google sign-in works only when Firebase knows the key that signed the app. Add the SHA-1
+and SHA-256 of **every** key under "App signing key" in Play Console (a new app can have
+three) to the Android app in Firebase. When one is missing, Google shows its account
+picker and then reports the sign-in as canceled.
+
 Each pull request also builds both, attached to its CI run as `habeat-uat` and
 `habeat-prod`. Try the UAT one. They are signed with the key in the repository secret
 `ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed

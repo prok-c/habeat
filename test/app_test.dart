@@ -400,7 +400,18 @@ void main() {
     await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
 
-    cloud.offline = true;
+    cloud.confirms = false;
+    await tester.tap(find.text('Sign in with Google'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Account reauth failed'), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(store.docs, isNotEmpty);
+
+    cloud
+      ..confirms = true
+      ..offline = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign in with Google'));
     await tester.pumpAndSettle();
     expect(find.textContaining("Couldn't sign in"), findsOneWidget);
