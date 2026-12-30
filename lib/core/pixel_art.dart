@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -28,9 +29,12 @@ const _colors = {
 
 /// A picture written as text: one letter is one pixel.
 class PixelArt {
-  PixelArt(this.rows);
+  PixelArt(this.rows, {this.colors = const {}});
 
   final List<String> rows;
+
+  /// Colors of its own, which go before the shared ones.
+  final Map<String, Color> colors;
 
   int get width => rows.first.length;
   int get height => rows.length;
@@ -41,7 +45,7 @@ class PixelArt {
     final paint = Paint()..isAntiAlias = false;
     for (final (y, row) in rows.indexed) {
       for (var x = 0; x < row.length; x++) {
-        final color = _colors[row[x]];
+        final color = colors[row[x]] ?? _colors[row[x]];
         if (color == null) continue;
         // One rectangle for each run of the same color.
         final start = x;
@@ -74,7 +78,8 @@ class PixelArt {
   }
 }
 
-/// A square [PixelArt] as a widget, like a sprite.
+/// A [PixelArt] as a square widget, like a sprite. One that isn't square stands
+/// in the middle of the bottom.
 class PixelPicture extends StatelessWidget {
   const PixelPicture(
     this.art, {
@@ -112,7 +117,13 @@ class _PicturePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / art.width, size.height / art.height);
+    final pixel = min(size.width / art.width, size.height / art.height);
+    canvas
+      ..translate(
+        (size.width - art.width * pixel) / 2,
+        size.height - art.height * pixel,
+      )
+      ..scale(pixel);
     art.draw(canvas, 0, 0);
   }
 

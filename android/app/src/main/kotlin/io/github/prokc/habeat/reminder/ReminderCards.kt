@@ -10,13 +10,15 @@ import io.github.prokc.habeat.draw.closedText
 fun reminderCard(context: Context, reminder: Reminder): Card {
     val colors = colors.getValue(reminder.color)
     val picture = reminder.art ?: PixelCanvas.sprite(context, reminder.sprite!!)
-    // Smaller drawings get bigger pixels.
-    val scale = if (picture.width < 14) 8f else 6f
+    // Most animals are 16 by 16. Smaller drawings get bigger pixels, larger ones have to fit.
+    val size = maxOf(picture.width, picture.height)
+    val scale = if (size < 14) 8f else minOf(6f, 96f / size)
+    val small = minOf(3f, 48f / size)
     return Card(
         colors.background,
         closedText = closedText(context, reminder.title, reminder.line, colors.title, colors.line),
         closedArt = PixelCanvas(context, 52f, Card.CLOSED_HEIGHT).apply {
-            picture(picture, (width - picture.width * 3) / 2, (height - picture.height * 3) / 2, 3f)
+            picture(picture, (width - picture.width * small) / 2, (height - picture.height * small) / 2, small)
         }.bitmap,
         opened = PixelCanvas(context, Card.WIDTH, Card.HEIGHT).apply {
             val texts = listOfNotNull(

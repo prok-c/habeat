@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -21,7 +22,10 @@ import 'sound/playing_notice.dart';
 import 'sound/sound_player.dart';
 import 'sound/sound_settings.dart';
 
-Future<void> main() async {
+Future<void> main() => runHabeat();
+
+/// Starts the app, with [overrides] in place of some of its parts.
+Future<void> runHabeat([List<Override> overrides = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
@@ -51,6 +55,7 @@ Future<void> main() async {
           playingNoticeProvider.overrideWithValue(AndroidPlayingNotice(phone)),
           reminderPhoneProvider.overrideWithValue(AndroidReminders(phone)),
         ],
+        ...overrides,
       ],
       child: const HabeatApp(),
     ),

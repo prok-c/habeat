@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/doc_store.dart';
 import '../../data/providers.dart';
+import '../../game/progress.dart';
 import '../../game/progress_provider.dart';
+import '../camp_look.dart';
 import 'all_visitors.dart';
 import 'visitor.dart';
 
@@ -47,11 +49,29 @@ final _awayProvider = StreamProvider(
   (ref) => ref.watch(visitorChoiceProvider).watchAway(),
 );
 
-/// The visitors in the scene. Empty until the records are loaded.
+/// The visitors in the scene, as they look there. Empty until the records are loaded.
 final atCampProvider = Provider<List<Visitor>>((ref) {
   final progress = ref.watch(progressProvider);
   final away = ref.watch(_awayProvider).value;
-  return progress == null || away == null
-      ? const []
-      : visitorsAtCamp(progress.arrivedVisitors, away);
+  if (progress == null || away == null) return const [];
+  final look = ref.watch(campLookProvider);
+  return [
+    for (final visitor in visitorsAtCamp(progress.arrivedVisitors, away))
+      look.lookOf(visitor),
+  ];
 });
+
+/// Sends [visitor] away or calls it back. Does nothing and gives back false when
+/// the camp is full.
+bool toggleAtCamp(WidgetRef ref, Progress progress, Visitor visitor) {
+  final here = {for (final v in ref.read(atCampProvider)) v.name};
+  if (!here.remove(visitor.name)) {
+    if (here.length == maxAtCamp) return false;
+    here.add(visitor.name);
+  }
+  ref.read(visitorChoiceProvider).setAway([
+    for (final name in progress.arrivedVisitors)
+      if (!here.contains(name)) name,
+  ]);
+  return true;
+}

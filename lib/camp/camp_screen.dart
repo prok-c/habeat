@@ -11,6 +11,7 @@ import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../saves/saver.dart';
 import '../sound/sound_effects.dart';
+import 'camp_look.dart';
 import 'camp_scene.dart';
 import 'visitors/visitor_picker.dart';
 
@@ -66,6 +67,7 @@ class CampScreen extends ConsumerWidget {
                 if (activities[id] case final activity?)
                   _HabitRow(activity, progress.habits[id] ?? const Streak()),
               VisitorPicker(progress),
+              ?ref.watch(campLookProvider).panel,
             ],
           ),
         ),
