@@ -46,6 +46,18 @@ class Reminder(val json: JSONObject) {
         return GregorianCalendar(year, month - 1, date, 0, ofDay).timeInMillis
     }
 
+    private val planned = json.optInt("minute")
+
+    /** Whether this is [other] in a newer plan, maybe with other words. */
+    fun replaces(other: Reminder) = kind == other.kind && day == other.day
+
+    /** Whether it also comes at the time that [other] was meant for. */
+    fun isOnTimeOf(other: Reminder) = replaces(other) && planned == other.planned
+
+    /** Put off for as long as [other] was, if it was. */
+    fun putOffLike(other: Reminder) =
+        if (other.json.has(LATER)) later(other.json.getLong(LATER)) else this
+
     fun later(time: Long) = Reminder(JSONObject(json.toString()).put(LATER, time))
 
     private fun text(key: String): String? = if (json.has(key)) json.getString(key) else null

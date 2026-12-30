@@ -54,6 +54,9 @@ class ReminderCard {
   final String title;
   final String line;
 
+  DateTime get at =>
+      DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
+
   /// More text, only on the opened card.
   final String? detail;
 
@@ -79,10 +82,11 @@ const _welcomeBack = {3, 7, 14};
 /// Days the usual reminders keep coming without the app being opened.
 const _keepReminding = 7;
 
-/// The cards to come, as things stand [now]. Opening the app or changing
-/// anything in it makes a new plan.
+/// The cards to come, as things stand [today]. Opening the app or changing
+/// anything in it makes a new plan. It has today's earlier cards too, because
+/// one may still be on the screen, or its alarm may be late.
 List<ReminderCard> planReminders({
-  required DateTime now,
+  required DateTime today,
   required ReminderSettings settings,
   required List<Routine> routines,
   required Map<String, Activity> activities,
@@ -95,7 +99,6 @@ List<ReminderCard> planReminders({
       if (settings[kind]!.isOn) kind,
   ]..sort((a, b) => settings[a]!.minute.compareTo(settings[b]!.minute));
   if (on.isEmpty) return const [];
-  final today = dateOnly(now);
 
   ReminderCard? card(ReminderKind kind, int daysAhead) {
     final day = addDays(today, daysAhead);
@@ -181,11 +184,7 @@ List<ReminderCard> planReminders({
       cards.addAll([for (final kind in on) ?card(kind, daysAhead)]);
     }
   }
-  final minuteNow = now.hour * 60 + now.minute;
-  return [
-    for (final card in cards)
-      if (card.day != today || card.minute > minuteNow) card,
-  ];
+  return cards;
 }
 
 const _numbers = [

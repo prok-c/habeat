@@ -7,9 +7,9 @@ import '../camp/visitors/all_visitors.dart';
 import '../core/dates.dart';
 import '../core/today.dart';
 import '../data/trial.dart';
-import '../focus/focus_repository.dart';
 import '../game/progress_provider.dart';
 import '../logs/log_repository.dart';
+import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import 'reminder_phone.dart';
 import 'reminder_plan.dart';
@@ -29,6 +29,60 @@ final _isTodayScoredProvider = Provider<bool?>((ref) {
   return days.any((entries) => entries![dateKey(today)]?.score != null);
 });
 
+/// The cards to come. Null while the records load.
+final reminderPlanProvider = Provider<List<ReminderCard>?>((ref) {
+  final settings = ref.watch(reminderSettingsProvider);
+  final routines = ref.watch(routinesProvider).value;
+  final activities = ref.watch(activitiesProvider).value;
+  final done = ref.watch(doneProvider).value;
+  final isTodayScored = ref.watch(_isTodayScoredProvider);
+  final newVisitors = ref.watch(newVisitorsProvider);
+  final today = ref.watch(todayProvider);
+  if (routines == null ||
+      activities == null ||
+      done == null ||
+      isTodayScored == null) {
+    return null;
+  }
+  return planReminders(
+    today: today,
+    settings: settings,
+    routines: routines,
+    activities: activities,
+    doneToday: done[dateKey(today)] ?? const {},
+    isTodayScored: isTodayScored,
+    newcomer: [
+      for (final visitor in allVisitors)
+        if (newVisitors.contains(visitor.name))
+          (name: visitor.name, art: visitor.resting(0, isDark: true)),
+    ].firstOrNull,
+  );
+});
+
+/// Why a reminder that is on has nothing to send today, for each such kind.
+final quietTodayProvider = Provider<Map<ReminderKind, String>>((ref) {
+  final plan = ref.watch(reminderPlanProvider);
+  if (plan == null) return const {};
+  final today = ref.watch(todayProvider);
+  final settings = ref.watch(reminderSettingsProvider);
+  final activities = ref.watch(activitiesProvider).value ?? const {};
+  final routines = ref.watch(routinesProvider).value ?? const [];
+  final isAnyPlanned = routineOn(
+    routines,
+    today,
+  ).on(today.weekday).any(activities.containsKey);
+  return {
+    for (final kind in ReminderKind.values)
+      if (settings[kind]!.isOn &&
+          !plan.any((card) => card.kind == kind && card.day == today))
+        kind: switch (kind) {
+          ReminderKind.score => 'Today already has a score',
+          _ when isAnyPlanned => "Today's quests are all done",
+          _ => 'No quests planned for today',
+        },
+  };
+});
+
 /// Keeps the phone's reminders in line with the records and the settings, and
 /// files the quests ticked off on them.
 final reminderKeeperProvider = Provider<void>((ref) {
@@ -43,48 +97,22 @@ final reminderKeeperProvider = Provider<void>((ref) {
     }
   }
 
-  final settings = ref.watch(reminderSettingsProvider);
-  final routines = ref.watch(routinesProvider).value;
-  final activities = ref.watch(activitiesProvider).value;
-  final done = ref.watch(doneProvider).value;
-  final isTodayScored = ref.watch(_isTodayScoredProvider);
-  if (routines == null ||
-      activities == null ||
-      done == null ||
-      isTodayScored == null) {
-    return;
-  }
-  final today = ref.watch(todayProvider);
-  final newVisitors = ref.watch(newVisitorsProvider);
-  final now = ref.watch(nowProvider);
+  final plan = ref.watch(reminderPlanProvider);
+  if (plan == null) return;
 
   Future<void> catchUp() async {
     try {
       // A quest that was ticked off changes the records, and so the plan.
       await file();
       if (!ref.mounted) return;
-      await phone.follow(
-        planReminders(
-          now: now(),
-          settings: settings,
-          routines: routines,
-          activities: activities,
-          doneToday: done[dateKey(today)] ?? const {},
-          isTodayScored: isTodayScored,
-          newcomer: [
-            for (final visitor in allVisitors)
-              if (newVisitors.contains(visitor.name))
-                (name: visitor.name, art: visitor.resting(0, isDark: true)),
-          ].firstOrNull,
-        ),
-      );
+      await phone.follow(plan);
     } on Exception catch (error) {
       debugPrint('Reminders failed: $error');
     }
   }
 
   final taps = phone.tapped.listen((_) => catchUp());
-  // Opening the app starts the count of days away again.
+  // Also when alarms on time have just been allowed.
   final lifecycle = AppLifecycleListener(onResume: catchUp);
   ref.onDispose(() {
     taps.cancel();

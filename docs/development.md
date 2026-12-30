@@ -98,6 +98,7 @@ Its tests are in `android/app/src/test`. Run them with
 it makes the cards for the coming days. The phone only keeps that plan and shows each
 card at its time (`ReminderNotice.kt`), so a new kind of card needs no Kotlin unless it
 wants a new color. Every change in the app makes a new plan, and so does opening it.
+The plan keeps today's earlier cards, so that one whose alarm is late isn't lost.
 
 If the app isn't opened, the reminders go quiet after a week, with a last welcome
 after two. Their settings stay on the phone and aren't synced.

@@ -12,6 +12,11 @@ class ReminderStore(context: Context) {
         get() = parse(prefs.getString("plan", null) ?: "[]")
         set(value) = prefs.edit().putString("plan", JSONArray(value.map { it.json }).toString()).apply()
 
+    /** The cards that were shown last, one of each kind. They may be gone from the screen. */
+    var shown: List<Reminder>
+        get() = parse(prefs.getString("shown", null) ?: "[]")
+        set(value) = prefs.edit().putString("shown", JSONArray(value.map { it.json }).toString()).apply()
+
     fun addTap(day: String, activityId: String) {
         val taps = JSONArray(prefs.getString("taps", null) ?: "[]")
         taps.put(JSONObject().put("day", day).put("activityId", activityId))

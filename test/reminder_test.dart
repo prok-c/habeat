@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/account/account.dart';
 import 'package:habeat/app.dart';
 import 'package:habeat/camp/visitors/all_visitors.dart';
 import 'package:habeat/core/dates.dart';
+import 'package:habeat/core/phone.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/data/trial.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/reminders/reminder_phone.dart';
@@ -52,13 +56,12 @@ void main() {
 
   group('the plan', () {
     List<ReminderCard> plan({
-      int hour = 7,
       ReminderSettings? settings,
       Set<String> done = const {},
       bool isTodayScored = false,
       Newcomer? newcomer,
     }) => planReminders(
-      now: today.add(Duration(hours: hour)),
+      today: today,
       settings: settings ?? allOn,
       routines: const [
         Routine(
@@ -101,10 +104,10 @@ void main() {
       expect(cards.first.detail, 'Gym, FRM and Russian');
     });
 
-    test('leaves out what is done or past', () {
-      final evening = plan(hour: 12, done: {'gym', 'russian'});
-      expect(on(evening, 0).first, ('One quest to go', 'Just FRM left'));
-      expect((evening.first.button! as DoneButton).activityId, 'frm');
+    test('leaves out what is done', () {
+      final cards = plan(done: {'gym', 'russian'});
+      expect(on(cards, 0)[1], ('One quest to go', 'Just FRM left'));
+      expect((cards[1].button! as DoneButton).activityId, 'frm');
       expect(
         on(plan(done: {'gym', 'frm', 'russian'}, isTodayScored: true), 0),
         isEmpty,
@@ -148,6 +151,49 @@ void main() {
     });
   });
 
+  test('Android gets every card in the words it knows', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('habeat/phone');
+    MethodCall? sent;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      sent = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await AndroidReminders(Phone()).follow([
+      ReminderCard(
+        kind: ReminderKind.evening,
+        day: today,
+        minute: 1200,
+        color: CardColor.purple,
+        title: 'One quest to go',
+        line: 'Just Gym left',
+        sprite: 'owl',
+        button: const DoneButton('Mark done', 'gym'),
+        canWait: true,
+      ),
+    ]);
+    expect(sent!.method, 'followReminders');
+    // As in ReminderNoticeTest.kt.
+    expect(jsonDecode(sent!.arguments as String), [
+      {
+        'kind': 'evening',
+        'day': '2027-01-04',
+        'minute': 1200,
+        'color': 'purple',
+        'title': 'One quest to go',
+        'line': 'Just Gym left',
+        'sprite': 'owl',
+        'button': 'Mark done',
+        'ticks': 'gym',
+        'canWait': true,
+        'place': 'today',
+      },
+    ]);
+  });
+
   group('in the app', () {
     late _FakePhone phone;
     late FakeAlerts alerts;
@@ -156,6 +202,7 @@ void main() {
     Future<MemoryDocStore> open(
       WidgetTester tester, {
       List<QuestTap> taps = const [],
+      List<int> gymDays = const [1, 2, 3, 4, 5, 6, 7],
     }) async {
       tester.view
         ..physicalSize = const Size(393, 852)
@@ -165,7 +212,7 @@ void main() {
         'activities/gym': {'name': 'Gym'},
         'routines/2027-01-01': {
           'days': {
-            for (var day = 1; day <= 7; day++) '$day': ['gym'],
+            for (final day in gymDays) '$day': ['gym'],
           },
         },
       });
@@ -200,15 +247,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(phone.cards.first.title, 'One quest to go');
       expect(phone.cards.first.minute, 20 * 60);
+      expect(
+        find.text('Next: today at 8:00 PM, "One quest to go"'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('8:00 PM'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('AM'));
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
-      // Too late for today, so it starts tomorrow.
       expect(phone.cards.first.minute, 8 * 60);
-      expect(phone.cards.first.day, addDays(today, 1));
+      // It is nine already.
+      expect(find.textContaining('Next: tomorrow at 8:00 AM'), findsOneWidget);
 
       await tester.tap(find.byType(Switch).at(1));
       await tester.pumpAndSettle();
@@ -226,6 +277,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('blocks'), findsOneWidget);
       expect(phone.cards, isEmpty);
+    });
+
+    testWidgets('a phone that may be late offers to fix it', (tester) async {
+      await open(tester);
+      alerts.onTime = false;
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Allow alarms'), findsNothing);
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Allow alarms'));
+      await tester.pumpAndSettle();
+      expect(alerts.onTime, isTrue);
+      expect(find.text('Allow alarms'), findsNothing);
+      expect(phone.cards, isNotEmpty);
+    });
+
+    testWidgets('a reminder with nothing to send today says why', (
+      tester,
+    ) async {
+      // Only on Thursdays, and it is Monday.
+      await open(tester, gymDays: [4]);
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('No quests planned for today'), findsNothing);
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('No quests planned for today'), findsOneWidget);
+      expect(
+        find.text('Nothing to remind you of today or tomorrow.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('done quests and test data are explained too', (tester) async {
+      await open(tester);
+      phone.tick((day: today, activityId: 'gym'));
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text("Today's quests are all done"), findsOneWidget);
+      expect(find.textContaining('Next: tomorrow'), findsOneWidget);
+
+      final context = tester.element(find.text("Today's quests are all done"));
+      ProviderScope.containerOf(context)
+          .read(trialProvider.notifier)
+          .start(const {});
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Test data doesn't send"), findsOneWidget);
     });
 
     testWidgets('a quest ticked off on a card counts', (tester) async {
