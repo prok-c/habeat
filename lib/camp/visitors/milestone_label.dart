@@ -18,14 +18,18 @@ class MilestoneLabel extends StatelessWidget {
       spacing: 6,
       children: [
         Text(milestone.label, style: quietStyle),
-        switch (milestone.feat) {
-          Feat.streak => const Sprite('flame', size: 20),
-          Feat.quests => const PixelIcon(
-            'check',
-            size: 20,
-            color: AppColors.green,
-          ),
-        },
+        // Mellow, so that the animal below stands out.
+        Opacity(
+          opacity: 0.55,
+          child: switch (milestone.feat) {
+            Feat.streak => const Sprite('flame', size: 16),
+            Feat.quests => const PixelIcon(
+              'check',
+              size: 16,
+              color: AppColors.green,
+            ),
+          },
+        ),
       ],
     ),
   );
