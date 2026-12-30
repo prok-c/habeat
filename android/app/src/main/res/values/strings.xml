@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="streak_widget">Streak flame</string>
+    <string name="streak_widget_about">Your campfire, and how many days it has been burning</string>
+</resources>

@@ -22,12 +22,13 @@ flutter run --flavor uat
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
+| `lib/home_screen` | What the widget on the home screen shows |
 | `lib/reminders` | What to remind of and when, and its settings |
 | `lib/sound` | Sound effects, background sounds and their volumes |
 | `lib/guide` | The guide that opens the first time |
 | `lib/export` | Turning the records into files to share, and reading them back |
 | `lib/core` | Dates, theme and the pixel-art widgets |
-| `android/app/src/main/kotlin` | What Android shows while the app is closed. `timer` is the pomodoro notification, `reminder` the reminders, `draw` the pictures in them. `PhoneBridge.kt` talks to `lib/core/phone.dart` |
+| `android/app/src/main/kotlin` | What Android shows while the app is closed. `timer` is the pomodoro notification, `reminder` the reminders, `widget` the streak flame for the home screen, `draw` the pictures in all of them. `PhoneBridge.kt` talks to `lib/core/phone.dart` |
 | `firebase` | The database rules and their tests |
 | `assets` | Sprites, sounds, music, and the Jersey 10 font with its license |
 | `test_data` | Made-up people to try the app as |
@@ -96,6 +97,13 @@ wants a new color. Every change in the app makes a new plan, and so does opening
 
 If the app isn't opened, the reminders go quiet after a week, with a last welcome
 after two. Their settings stay on the phone and aren't synced.
+
+## Streak widget
+
+Android redraws the streak flame at midnight without starting the app, so the app sends
+it the fire for the coming days too, as it will be if nothing more gets done (`fireAhead`
+in `lib/game/progress.dart`). The widget is one picture, drawn for its size in
+`StreakPicture.kt`.
 
 ## Test people
 

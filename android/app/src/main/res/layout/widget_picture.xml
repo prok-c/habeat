@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget is one picture, because Android doesn't let it use our font. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_picture"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:contentDescription="@string/streak_widget"
+    android:scaleType="fitCenter"
+    android:src="@drawable/widget_streak_preview" />

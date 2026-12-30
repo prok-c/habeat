@@ -19,6 +19,7 @@ import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'guide/guide_screen.dart';
 import 'guide/guide_seen.dart';
+import 'home_screen/streak_widget.dart';
 import 'logs/day_editor.dart';
 import 'logs/log_repository.dart';
 import 'logs/logs_screen.dart';
@@ -64,6 +65,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(backgroundKeeperProvider, (_, _) {});
     ref.listenManual(reminderKeeperProvider, (_, _) {});
+    ref.listenManual(streakWidgetKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });

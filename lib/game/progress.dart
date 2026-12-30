@@ -191,3 +191,27 @@ Progress computeProgress({
     feats: {Feat.streak: longerDays, Feat.quests: questDays},
   );
 }
+
+/// How the fire looks on one day.
+typedef FireOn = ({int streak, bool isFed});
+
+/// The fire from [today] on if nothing more gets done, until it is out. For
+/// showing it while the app is closed.
+List<FireOn> fireAhead(
+  Progress progress,
+  Iterable<Routine> routines,
+  DateTime today,
+) {
+  var streak = progress.fire.current;
+  var spareLogs = progress.spareLogs;
+  var isFed = progress.fedToday;
+  final days = [(streak: streak, isFed: isFed)];
+  // Without a routine it would never go out.
+  while (streak > 0 && days.length < 366) {
+    if (!isFed) spareLogs > 0 ? spareLogs-- : streak = 0;
+    final day = addDays(today, days.length);
+    isFed = routineOn(routines, day).on(day.weekday).isEmpty;
+    days.add((streak: streak, isFed: isFed));
+  }
+  return days;
+}

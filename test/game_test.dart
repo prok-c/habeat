@@ -180,4 +180,38 @@ void main() {
       14,
     ]);
   });
+
+  test('the fire ahead is what the coming days will show', () {
+    const weekdays = Routine(
+      start: '2027-01-04',
+      days: {
+        1: ['a'],
+        2: ['a'],
+        3: ['a'],
+        4: ['a'],
+        5: ['a'],
+      },
+    );
+    for (final routine in [everyDay, weekdays]) {
+      for (final length in [1, 5, 9, 16]) {
+        for (final missed in [
+          <int>{},
+          {length - 1},
+        ]) {
+          final progress = after(length, missed: missed, routine: routine);
+          final today = addDays(start, length - 1);
+          final ahead = fireAhead(progress, [routine], today);
+          expect(ahead.last.streak, 0);
+          for (final (i, day) in ahead.indexed) {
+            final later = after(
+              length + i,
+              missed: {...missed, for (var j = 0; j < i; j++) length + j},
+              routine: routine,
+            );
+            expect(day, (streak: later.fire.current, isFed: later.fedToday));
+          }
+        }
+      }
+    }
+  });
 }
