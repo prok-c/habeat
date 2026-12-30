@@ -51,24 +51,38 @@ class FocusRepository {
     FocusRun(startedAt: _now(), lengths: lengths, activityId: activityId),
   );
 
-  Future<void> pause(FocusRun run) => _saveRun(
-    FocusRun(
-      startedAt: run.startedAt,
-      lengths: run.lengths,
-      activityId: run.activityId,
-      pausedAt: _now(),
-      paused: run.paused,
-    ),
-  );
+  Future<void> pause(FocusRun run) => _saveRun(run.pause(_now()));
 
-  Future<void> resume(FocusRun run) => _saveRun(
-    FocusRun(
-      startedAt: run.startedAt,
-      lengths: run.lengths,
-      activityId: run.activityId,
-      paused: run.paused + _now().difference(run.pausedAt!),
-    ),
-  );
+  Future<void> resume(FocusRun run) => _saveRun(run.resume(_now()));
+
+  /// Does what the buttons on the notifications already did there, as of the
+  /// moments they were used. [current] is the timer in the records. Returns the
+  /// one that is in them now.
+  Future<FocusRun?> file(List<FocusTap> taps, FocusRun? current) async {
+    var run = current;
+    for (final tap in taps) {
+      final isSame = run?.startedAt.isAtSameMomentAs(tap.run.startedAt);
+      switch (tap.action) {
+        // Another phone may have started one since.
+        case 'start' when run == null || run.phase(tap.at) == FocusPhase.over:
+          if (run != null) await _count(run);
+          run = tap.run;
+        case 'pause' when isSame == true && run!.pausedAt == null:
+          run = run.pause(tap.at);
+        case 'resume' when isSame == true && run!.pausedAt != null:
+          run = run.resume(tap.at);
+        case 'skipBreak'
+            when isSame == true && run!.phase(tap.at) != FocusPhase.focus:
+          await _count(run);
+          run = null;
+      }
+    }
+    // Only the outcome, as a timer in between would look long over.
+    if (!identical(run, current)) {
+      await (run == null ? stop() : _saveRun(run));
+    }
+    return run;
+  }
 
   /// Ends the timer early. During the break the session already counts.
   Future<void> stop() => _store.delete(timerPath);
@@ -79,16 +93,19 @@ class FocusRepository {
   Future<void> settle(FocusRun run) async {
     final phase = run.phase(_now());
     if (phase == FocusPhase.focus) return;
-    await _store.merge('focusDays/${dateKey(run.startedAt)}', {
-      'sessions': {
-        '${run.startedAt.millisecondsSinceEpoch}': {
-          'minutes': run.lengths.focus,
-          'activityId': run.activityId,
-        },
-      },
-    });
+    await _count(run);
     if (phase == FocusPhase.over) await stop();
   }
+
+  Future<void> _count(FocusRun run) =>
+      _store.merge('focusDays/${dateKey(run.startedAt)}', {
+        'sessions': {
+          '${run.startedAt.millisecondsSinceEpoch}': {
+            'minutes': run.lengths.focus,
+            'activityId': run.activityId,
+          },
+        },
+      });
 
   Future<void> _saveRun(FocusRun run) =>
       _store.merge(timerPath, run.toFields());

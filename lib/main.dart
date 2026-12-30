@@ -10,6 +10,7 @@ import 'account/account.dart';
 import 'account/firebase_cloud.dart';
 import 'account/firebase_config.dart';
 import 'app.dart';
+import 'core/phone.dart';
 import 'data/file_doc_store.dart';
 import 'focus/focus_alerts.dart';
 import 'guide/guide_seen.dart';
@@ -30,16 +31,19 @@ Future<void> main() async {
   final guide = await GuideSeen.open(File('${folder.path}/guide-seen'));
   const project = firebaseProject;
   final cloud = project == null ? null : await FirebaseCloud.start(project);
+  final phone = Platform.isAndroid ? Phone() : null;
   runApp(
     ProviderScope(
       overrides: [
         localStoreProvider.overrideWithValue(store),
         cloudProvider.overrideWithValue(cloud),
-        focusAlertsProvider.overrideWithValue(NotificationAlerts()),
+        focusAlertsProvider.overrideWithValue(NotificationAlerts(phone)),
         guideSeenProvider.overrideWithValue(guide),
         soundFileProvider.overrideWithValue(sound),
         soundPlayerProvider.overrideWithValue(PhoneSoundPlayer()),
-        playingNoticeProvider.overrideWithValue(AndroidPlayingNotice()),
+        phoneProvider.overrideWithValue(phone),
+        if (phone != null)
+          playingNoticeProvider.overrideWithValue(AndroidPlayingNotice(phone)),
       ],
       child: const HabeatApp(),
     ),
