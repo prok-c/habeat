@@ -2,12 +2,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'scene/home.dart';
+import 'scene/terrain.dart';
 import 'visitors/visitor.dart';
 
 /// How the camp looks. Another one can take its place through
 /// [campLookProvider].
 class CampLook {
   const CampLook();
+
+  Terrain get terrain => const Forest();
 
   Home get home => const Tent();
 

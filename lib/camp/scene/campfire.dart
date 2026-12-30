@@ -4,9 +4,16 @@ import '../../core/pixel_art.dart';
 import '../camp_time.dart';
 import 'scene_layer.dart';
 
-/// The fire, its sparks, and its light on the grass.
+/// The fire, its sparks, and its light on the ground.
 class Campfire implements SceneLayer {
-  const Campfire();
+  const Campfire({
+    this.glow = const Color(0xFF7A6A30),
+    this.core = const Color(0xFFB98A36),
+  });
+
+  /// Its light on the ground, and closer to the fire.
+  final Color glow;
+  final Color core;
 
   @override
   void paint(Canvas canvas, SceneMoment now) {
@@ -14,8 +21,8 @@ class Campfire implements SceneLayer {
     final flicker = tick ~/ 2;
     // Daylight hides the glow of the fire.
     if (now.time != CampTime.day) {
-      _glow(canvas, 15 + flicker % 2, const Color(0xFF7A6A30));
-      _glow(canvas, 8 + flicker * 3 % 5 ~/ 2, const Color(0xFFB98A36));
+      _glow(canvas, 15 + flicker % 2, glow);
+      _glow(canvas, 8 + flicker * 3 % 5 ~/ 2, core);
     }
     _frames[flicker % _frames.length].draw(canvas, 57, 51);
     if (tick > 0) {
@@ -33,7 +40,7 @@ class Campfire implements SceneLayer {
     }
   }
 
-  /// A flat oval of firelight on the grass.
+  /// A flat oval of firelight on the ground.
   void _glow(Canvas canvas, int radius, Color color) {
     final height = radius ~/ 4;
     for (var y = -height; y <= height; y++) {

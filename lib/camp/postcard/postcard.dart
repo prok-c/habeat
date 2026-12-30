@@ -31,11 +31,15 @@ class Postcard extends StatelessWidget {
     super.key,
     required this.progress,
     required this.time,
+    required this.skyColor,
     required this.arrived,
   });
 
   final Progress progress;
   final CampTime time;
+
+  /// The top of the sky over this camp.
+  final Color skyColor;
 
   /// As they look at this camp.
   final List<Visitor> arrived;
@@ -43,7 +47,7 @@ class Postcard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
     child: ColoredBox(
-      color: time.sky,
+      color: skyColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

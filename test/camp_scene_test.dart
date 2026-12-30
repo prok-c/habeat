@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/camp/camp_scene.dart';
 import 'package:habeat/camp/camp_time.dart';
+import 'package:habeat/camp/scene/terrain.dart';
 import 'package:habeat/camp/visitors/all_visitors.dart';
 import 'package:habeat/camp/visitors/spot.dart';
 import 'package:habeat/camp/visitors/squirrel.dart';
@@ -35,6 +36,16 @@ class _Extra extends Visitor {
   SoundEffect get sound => SoundEffect.fox;
   @override
   TapMove get move => throw UnimplementedError();
+}
+
+/// A place without trees.
+class _Bare extends Forest {
+  const _Bare();
+
+  static const rock = Spot(x: 90, y: 40, leavesRight: true);
+
+  @override
+  Spot spotFor(Spot spot) => spot == Spot.leftTreetop ? rock : spot;
 }
 
 void main() {
@@ -131,6 +142,14 @@ void main() {
       _Extra('d', spots),
     ]);
     expect([for (final p in placed) p.spot], spots);
+  });
+
+  test('a terrain can put a spot elsewhere', () {
+    final placed = placeVisitors(const [
+      _Extra('a', [Spot.leftTreetop]),
+      _Extra('b', [Spot.meadow]),
+    ], terrain: const _Bare());
+    expect([for (final p in placed) p.spot], [_Bare.rock, Spot.meadow]);
   });
 
   test('those sent away stay out of the scene', () {
