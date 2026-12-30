@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
@@ -59,6 +60,13 @@ class PixelArt {
     }
     return recorder.endRecording();
   }();
+
+  Future<Uint8List> toPng() async {
+    final image = await _picture.toImage(width, height);
+    final data = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    return Uint8List.sublistView(data!);
+  }
 
   void draw(Canvas canvas, int x, int y, {bool flipped = false}) {
     canvas

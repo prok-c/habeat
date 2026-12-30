@@ -24,6 +24,12 @@ const _steps = [
         'for you, and you can add your own.',
   ),
   (
+    Sprite('star', size: 120),
+    'Get a nudge',
+    'Habeat can remind you of your quests, and to score your day. You choose '
+        'when, or leave it off. Tap the person icon in the top left to set it.',
+  ),
+  (
     PixelIcon('profile', size: 120, color: AppColors.pink),
     'Keep your records',
     'Habeat works offline, without an account. To keep your camp when you '

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,49 +17,8 @@ import 'package:habeat/guide/guide_seen.dart';
 import 'package:habeat/profile/about_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_alerts.dart';
 import 'fake_cloud.dart';
-
-class _FakeAlerts implements FocusAlerts {
-  _FakeAlerts(this._now);
-
-  final DateTime Function() _now;
-  List<FocusAlert> upcoming = [];
-  String? quest;
-  List<FocusTap> taps = [];
-  final _tapped = StreamController<void>.broadcast();
-
-  void tap(FocusTap tap) {
-    taps.add(tap);
-    _tapped.add(null);
-  }
-
-  var onTime = true;
-
-  @override
-  Future<bool> allow() async => true;
-
-  @override
-  Future<bool> areOnTime() async => onTime;
-
-  @override
-  Future<void> askToBeOnTime() async => onTime = true;
-
-  @override
-  Future<void> follow(FocusRun? run, {String? quest}) async {
-    upcoming = FocusAlert.of(run, _now());
-    this.quest = quest;
-  }
-
-  @override
-  Future<List<FocusTap>> takeTaps() async {
-    final taken = taps;
-    taps = [];
-    return taken;
-  }
-
-  @override
-  Stream<void> get tapped => _tapped.stream;
-}
 
 class _CountingStore extends MemoryDocStore {
   _CountingStore(super.docs);
@@ -78,7 +36,7 @@ class _CountingStore extends MemoryDocStore {
 void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
-  late _FakeAlerts alerts;
+  late FakeAlerts alerts;
   Map<String, String>? shared;
   String? picked;
   Uri? openedPage;
@@ -102,7 +60,7 @@ void main() {
     DateTime now() => today
         .add(const Duration(hours: 9))
         .add(tester.binding.clock.now().difference(opened));
-    alerts = _FakeAlerts(now)..taps = [...taps];
+    alerts = FakeAlerts(now)..taps = [...taps];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -175,7 +133,7 @@ void main() {
       expect(seen.value, isFalse);
       await open(tester, null, null, seen);
       expect(find.text('Welcome to camp'), findsOneWidget);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }

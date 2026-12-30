@@ -61,3 +61,10 @@ class Card(
         const val CLOSED_HEIGHT = 48f
     }
 }
+
+/** A title and a line below it, for a closed card. */
+fun closedText(context: Context, title: String, line: String, color: Int, lineColor: Int = color): Bitmap =
+    PixelCanvas(context, 206f, Card.CLOSED_HEIGHT).apply {
+        text(title, 12f, 1f, 27f, color)
+        text(line, 12f, 25f, 20f, lineColor)
+    }.bitmap

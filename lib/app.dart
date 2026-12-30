@@ -10,6 +10,7 @@ import 'core/app_version.dart';
 import 'core/phone.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
+import 'core/today.dart';
 import 'data/trial.dart';
 import 'focus/focus_keeper.dart';
 import 'focus/focus_repository.dart';
@@ -18,7 +19,10 @@ import 'game/progress.dart';
 import 'game/progress_provider.dart';
 import 'guide/guide_screen.dart';
 import 'guide/guide_seen.dart';
+import 'logs/day_editor.dart';
+import 'logs/log_repository.dart';
 import 'logs/logs_screen.dart';
+import 'reminders/reminder_keeper.dart';
 import 'saves/save_sign.dart';
 import 'sound/background_keeper.dart';
 import 'sound/sound_effects.dart';
@@ -59,6 +63,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     _opened = ref.read(phoneProvider)?.opened.listen((_) => _goToPlace());
     ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(backgroundKeeperProvider, (_, _) {});
+    ref.listenManual(reminderKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });
@@ -79,11 +84,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final place = await ref.read(phoneProvider)?.takePlace();
     if (!mounted || place == null) return;
     Navigator.popUntil(context, (route) => route.isFirst);
-    setState(() => _tab = 3);
-    if (place != 'giveUp') return;
-    final run = await ref.read(focusRunProvider.future);
-    if (!mounted || run == null) return;
-    await confirmGiveUp(context, ref.read(focusRepositoryProvider));
+    setState(
+      () => _tab = switch (place) {
+        'camp' => 0,
+        'focus' || 'giveUp' => 3,
+        _ => 1,
+      },
+    );
+    switch (place) {
+      case 'giveUp':
+        final run = await ref.read(focusRunProvider.future);
+        if (!mounted || run == null) return;
+        await confirmGiveUp(context, ref.read(focusRepositoryProvider));
+      case 'score':
+        final today = ref.read(todayProvider);
+        final logs = await ref.read(logsProvider.future);
+        if (!mounted) return;
+        await showDayEditor(
+          context,
+          log: logs.firstWhere((log) => log.isMood && log.year == today.year),
+          day: today,
+        );
+    }
   }
 
   /// Shows the guide once, to people who are new.

@@ -1,11 +1,11 @@
 package io.github.prokc.habeat.timer
 
 import android.content.Context
-import android.graphics.Bitmap
 import io.github.prokc.habeat.R
 import io.github.prokc.habeat.draw.Card
 import io.github.prokc.habeat.draw.Clock
 import io.github.prokc.habeat.draw.PixelCanvas
+import io.github.prokc.habeat.draw.closedText
 import java.util.Random
 
 /** The timer's notifications: a log that burns down, and a fox that runs in the break. */
@@ -64,7 +64,7 @@ class TimerCards(private val context: Context) {
         val reward = if (timer.xp > 0) "+${timer.xp} XP" else "Time for a break"
         return Card(
             R.drawable.card_red,
-            closedText = title("Focus done!", reward, DARK_RED),
+            closedText = closedText(context, "Focus done!", reward, DARK_RED),
             closedArt = PixelCanvas(context, 48f, Card.CLOSED_HEIGHT)
                 .apply { sprite("star", 2f, 8f, 3f) }.bitmap,
             opened = canvas().apply {
@@ -78,7 +78,7 @@ class TimerCards(private val context: Context) {
 
     fun breakOver() = Card(
         R.drawable.card_yellow,
-        closedText = title("Break over", "Here is a fresh log.", MAROON),
+        closedText = closedText(context, "Break over", "Here is a fresh log.", MAROON),
         closedArt = PixelCanvas(context, 60f, Card.CLOSED_HEIGHT)
             .apply { log(0f, -15f, 18, 0f, isBurning = false) }.bitmap,
         opened = canvas().apply {
@@ -90,12 +90,6 @@ class TimerCards(private val context: Context) {
     )
 
     private fun canvas() = PixelCanvas(context, Card.WIDTH, Card.HEIGHT)
-
-    private fun title(title: String, line: String, color: Int): Bitmap =
-        PixelCanvas(context, 184f, Card.CLOSED_HEIGHT).apply {
-            text(title, 12f, 1f, 27f, color)
-            text(line, 12f, 25f, 20f, color)
-        }.bitmap
 
     /** A log of [length] pixels, burned from the left. It takes 24 pixels of height. */
     private fun PixelCanvas.log(x: Float, y: Float, length: Int, progress: Float, isBurning: Boolean) {

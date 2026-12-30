@@ -4,6 +4,8 @@ import android.content.Context
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.prokc.habeat.reminder.ReminderNotice
+import io.github.prokc.habeat.reminder.ReminderStore
 import io.github.prokc.habeat.timer.FocusTimer
 import io.github.prokc.habeat.timer.TimerNotice
 import io.github.prokc.habeat.timer.TimerService
@@ -25,6 +27,8 @@ class PhoneBridge(private val context: Context, messenger: BinaryMessenger) {
         when (call.method) {
             "followTimer" -> TimerNotice(context).follow(call.arguments?.let { timer(call) })
             "takeTaps" -> return TimerStore(context).takeTaps()
+            "followReminders" -> ReminderNotice(context).follow(call.arguments as String)
+            "takeQuestTaps" -> return ReminderStore(context).takeTaps()
             "takePlace" -> return place.also { place = null }
             "holdSound" -> TimerService.start(context, call.arguments as String)
             "releaseSound" -> TimerService.stop(context)

@@ -6,6 +6,7 @@ import '../core/app_version.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../export/export_panel.dart';
+import '../reminders/reminder_panel.dart';
 import '../sound/sound_panel.dart';
 import 'about_panel.dart';
 
@@ -33,6 +34,7 @@ class ProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          const ReminderPanel(),
           const SoundPanel(),
           const CloudPanel(),
           const ExportPanel(),
