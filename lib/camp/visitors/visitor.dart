@@ -1,5 +1,6 @@
 import '../../core/pixel_art.dart';
 import '../../sound/sound_effects.dart';
+import '../scene/terrain.dart';
 import 'pose.dart';
 import 'spot.dart';
 import 'tap_move.dart';
@@ -40,10 +41,11 @@ abstract class Visitor {
 }
 
 /// Gives each visitor the best spot that is still free. [roof] is the top of the
-/// home.
+/// home, and [terrain] knows where the other spots are.
 List<VisitorAtSpot> placeVisitors(
   Iterable<Visitor> visitors, {
   Spot roof = Spot.tentTop,
+  Terrain terrain = const Forest(),
 }) {
   final free = {...Spot.values};
   return [
@@ -52,7 +54,7 @@ List<VisitorAtSpot> placeVisitors(
         (spot) => free.remove(spot),
       )) {
         Spot.tentTop => roof,
-        final spot => spot,
+        final spot => terrain.spotFor(spot),
       }),
   ];
 }

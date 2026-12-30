@@ -6,22 +6,43 @@ import '../camp_time.dart';
 import 'home.dart';
 import 'scene_layer.dart';
 
-/// What stands still in the scene: the landscape, and the home in front of it.
+/// What stands still in the scene: the terrain, and the home in front of it.
 class SceneBackground extends ConsumerWidget {
-  const SceneBackground(this.time, {super.key});
+  const SceneBackground(this.time, {super.key, this.sky});
 
   final CampTime time;
 
+  /// Shown in the sky, behind the land and the home.
+  final Widget? sky;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => CustomPaint(
-    foregroundPainter: _HomePainter(ref.watch(campLookProvider).home, time),
-    child: Image(
-      image: AssetImage('assets/sprites/scene_${time.name}.png'),
-      gaplessPlayback: true,
-      fit: BoxFit.fill,
-      filterQuality: FilterQuality.none,
-      excludeFromSemantics: true,
-    ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = ref.watch(campLookProvider);
+    final land = look.terrain.land(time);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _Picture(look.terrain.backdrop(time)),
+        ?sky,
+        if (land != null) _Picture(land),
+        CustomPaint(painter: _HomePainter(look.home, time)),
+      ],
+    );
+  }
+}
+
+class _Picture extends StatelessWidget {
+  const _Picture(this.image);
+
+  final ImageProvider image;
+
+  @override
+  Widget build(BuildContext context) => Image(
+    image: image,
+    gaplessPlayback: true,
+    fit: BoxFit.fill,
+    filterQuality: FilterQuality.none,
+    excludeFromSemantics: true,
   );
 }
 

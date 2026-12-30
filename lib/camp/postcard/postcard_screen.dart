@@ -18,6 +18,7 @@ class PostcardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(progressProvider);
     final look = ref.watch(campLookProvider);
+    final time = ref.watch(campTimeProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Share my camp')),
       body: SafeArea(
@@ -31,7 +32,8 @@ class PostcardScreen extends ConsumerWidget {
                     width: postcardWidth,
                     child: Postcard(
                       progress: progress,
-                      time: ref.watch(campTimeProvider),
+                      time: time,
+                      skyColor: look.terrain.skyColor(time),
                       arrived: [
                         for (final visitor in allVisitors)
                           if (progress.arrivedVisitors.contains(visitor.name))

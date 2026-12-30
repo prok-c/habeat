@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../sound/sound_effects.dart';
 import 'camp_look.dart';
 import 'camp_time.dart';
-import 'scene/campfire.dart';
 import 'scene/scene_background.dart';
 import 'scene/scene_layer.dart';
 import 'scene/sky.dart';
+import 'scene/terrain.dart';
 import 'visitors/visitor.dart';
 import 'visitors/visitor_choice.dart';
 
@@ -26,19 +26,25 @@ class CampScene extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final time = ref.watch(campTimeProvider);
+    final look = ref.watch(campLookProvider);
     final visitors = placeVisitors(
       ref.watch(atCampProvider),
-      roof: ref.watch(campLookProvider).home.roof,
+      roof: look.home.roof,
+      terrain: look.terrain,
     );
     return ColoredBox(
-      color: time.sky,
+      color: look.terrain.skyColor(time),
       child: SafeArea(
         bottom: false,
         child: Stack(
           children: [
             AspectRatio(
               aspectRatio: sceneWidth / sceneHeight,
-              child: _LiveScene(time, visitors: visitors),
+              child: _LiveScene(
+                time,
+                terrain: look.terrain,
+                visitors: visitors,
+              ),
             ),
             Positioned(left: 20, right: 20, top: 12, child: child),
           ],
@@ -49,9 +55,10 @@ class CampScene extends ConsumerWidget {
 }
 
 class _LiveScene extends ConsumerStatefulWidget {
-  const _LiveScene(this.time, {required this.visitors});
+  const _LiveScene(this.time, {required this.terrain, required this.visitors});
 
   final CampTime time;
+  final Terrain terrain;
   final List<VisitorAtSpot> visitors;
 
   @override
@@ -107,11 +114,7 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
 
   void _tapSky(Offset at) {
     if (!_moving) return;
-    ref
-        .read(soundsProvider)
-        .play(
-          widget.time == CampTime.day ? SoundEffect.birds : SoundEffect.star,
-        );
+    ref.read(soundsProvider).play(widget.terrain.skySound(widget.time));
     _taps.sky
       ..removeWhere((tap) => _tick.value - tap.tick > skyTapSteps)
       ..add((tick: _tick.value, x: at.dx.floor(), y: at.dy.floor()));
@@ -124,9 +127,14 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          SceneBackground(widget.time),
+          SceneBackground(
+            widget.time,
+            sky: RepaintBoundary(
+              child: CustomPaint(painter: _SkyPainter(widget, _tick, _taps)),
+            ),
+          ),
           RepaintBoundary(
-            child: CustomPaint(painter: _ScenePainter(widget, _tick, _taps)),
+            child: CustomPaint(painter: _GroundPainter(widget, _tick, _taps)),
           ),
           Semantics(
             button: true,
@@ -173,31 +181,49 @@ class _Taps {
   final sky = <SkyTap>[];
 }
 
-class _ScenePainter extends CustomPainter {
+abstract class _ScenePainter extends CustomPainter {
   _ScenePainter(this._camp, this._tick, this._taps) : super(repaint: _tick);
 
   final _LiveScene _camp;
   final ValueNotifier<int> _tick;
   final _Taps _taps;
 
-  static const _layers = <SceneLayer>[
-    Stars(),
-    Clouds(),
-    Birds(),
-    Campfire(),
-    Fireflies(),
-  ];
+  List<SceneLayer> get _layers;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..clipRect(Offset.zero & size)
       ..scale(size.width / sceneWidth, size.height / sceneHeight);
-    final tick = _tick.value;
-    final now = SceneMoment(tick, _camp.time, skyTaps: _taps.sky);
+    final now = SceneMoment(_tick.value, _camp.time, skyTaps: _taps.sky);
     for (final layer in _layers) {
       layer.paint(canvas, now);
     }
+  }
+
+  @override
+  bool shouldRepaint(_ScenePainter old) => _camp != old._camp;
+}
+
+/// Behind the home.
+class _SkyPainter extends _ScenePainter {
+  _SkyPainter(super._camp, super._tick, super._taps);
+
+  @override
+  List<SceneLayer> get _layers => _camp.terrain.sky;
+}
+
+/// In front of the home, with the visitors.
+class _GroundPainter extends _ScenePainter {
+  _GroundPainter(super._camp, super._tick, super._taps);
+
+  @override
+  List<SceneLayer> get _layers => _camp.terrain.ground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    super.paint(canvas, size);
+    final tick = _tick.value;
     for (final placed in _camp.visitors) {
       final tapped = _taps.visitors[placed.visitor.name];
       placed
@@ -209,7 +235,4 @@ class _ScenePainter extends CustomPainter {
           .draw(canvas);
     }
   }
-
-  @override
-  bool shouldRepaint(_ScenePainter old) => _camp != old._camp;
 }

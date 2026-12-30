@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The light at the campsite. The scene's background is named after it.
+/// The light at the campsite. The forest's pictures are named after it.
 enum CampTime {
   dawn(5, Color(0xFF3F3A6E)),
   day(8, Color(0xFF24578C)),
@@ -15,7 +15,7 @@ enum CampTime {
   /// The hour it starts.
   final int from;
 
-  /// The top of the sky, which goes on under the status bar.
+  /// The top of the sky over the forest.
   final Color sky;
 
   bool get isDark => this == dusk || this == night;

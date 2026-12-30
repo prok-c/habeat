@@ -41,9 +41,9 @@ its file, list it in `all_visitors.dart` and give it a milestone in
 `lib/game/progress.dart`. It also needs a sound and a move for when it is tapped:
 `tap_move.dart` has one for leaving the camp and one for staying in its spot.
 
-`camp_look.dart` decides how the camp looks: the home, and the look of each visitor. The
-tent is drawn over the background by `scene/home.dart`, so another home can take its
-place. `runHabeat` in `lib/main.dart` takes overrides, such as one for `campLookProvider`.
+`camp_look.dart` decides how the camp looks: the terrain, the home, and the look of each
+visitor. `scene/terrain.dart` has the pictures, the moving layers and the perches of a
+place, and the tent is drawn over it by `scene/home.dart`, so others can take their place. `runHabeat` in `lib/main.dart` takes overrides, such as one for `campLookProvider`.
 
 A milestone is an amount of a `Feat`: the best streak, or a total such as quests done.
 For a new kind of total, add it to `Feat` and give `computeProgress` the days on which it

@@ -8,9 +8,12 @@ const skyTapSteps = 70;
 
 /// Twinkling stars, and shooting stars after dark.
 class Stars implements SceneLayer {
-  const Stars();
+  const Stars({this.places = _usual});
 
-  static const _stars = [
+  /// Where they twinkle. Shooting stars come without any too.
+  final List<(int, int)> places;
+
+  static const _usual = [
     (54, 14), (54, 16), (55, 22), (57, 14), (59, 21), (60, 18), (61, 22), //
     (65, 17), (69, 25), (72, 18), (74, 20), (79, 14), (79, 25), (89, 15),
     (110, 19), (112, 16), (115, 20), (117, 14), (119, 26), (122, 20),
@@ -25,7 +28,7 @@ class Stars implements SceneLayer {
   void paint(Canvas canvas, SceneMoment now) {
     if (!now.time.isDark) return;
     final tick = now.tick;
-    for (final (i, (x, y)) in _stars.indexed) {
+    for (final (i, (x, y)) in places.indexed) {
       // Each star keeps its own time, so they never blink together.
       final phase = (tick + i * 13) % (24 + i % 5 * 6);
       dot(
