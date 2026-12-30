@@ -26,6 +26,7 @@ class _VisitorWindow extends ConsumerWidget {
     final progress = ref.watch(progressProvider);
     if (progress == null) return const SizedBox.shrink();
     final look = ref.watch(campLookProvider);
+    final shown = look.lookOf(visitor);
     final milestone = visitors[visitor.name]!;
     final hasArrived = progress.arrivedVisitors.contains(visitor.name);
     final here = {for (final v in ref.watch(atCampProvider)) v.name};
@@ -39,13 +40,13 @@ class _VisitorWindow extends ConsumerWidget {
         spacing: 16,
         children: [
           PixelPicture(
-            look.lookOf(visitor).resting(0, isDark: true),
+            shown.resting(0, isDark: true),
             size: 128,
             silhouette: hasArrived ? null : AppColors.background,
           ),
           MilestoneLabel(milestone),
           if (hasArrived) ...[
-            Text(visitor.about, textAlign: TextAlign.center),
+            Text(shown.about, textAlign: TextAlign.center),
             ?look.detailsOf(visitor),
             if (isFull)
               const Text(
