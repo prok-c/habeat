@@ -13,6 +13,7 @@ import '../saves/saver.dart';
 import '../sound/sound_effects.dart';
 import 'camp_look.dart';
 import 'camp_scene.dart';
+import 'postcard/postcard_screen.dart';
 import 'visitors/visitor_picker.dart';
 
 /// The score: level, fire, habit streaks and the animals that have come.
@@ -57,6 +58,8 @@ class CampScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _LevelPanel(progress),
+              const SizedBox(height: 12),
+              const _ShareButton(),
               const SectionTitle('Habit streaks', trailing: 'Now / best'),
               if (current.isEmpty)
                 const Text(
@@ -118,6 +121,21 @@ class _LevelPanel extends StatelessWidget {
           ],
         ),
       ],
+    ),
+  );
+}
+
+class _ShareButton extends StatelessWidget {
+  const _ShareButton();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Panel(
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PostcardScreen())),
+      child: const Text('Share my camp', textAlign: TextAlign.center),
     ),
   );
 }

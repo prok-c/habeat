@@ -52,6 +52,10 @@ grew. That is all, because records from before the change count too.
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.
 
+`camp/postcard` is the picture behind "Share my camp": the live scene with a badge for each
+visitor that has arrived, so a new visitor gets one by itself. `share/share_picture.dart` turns
+any widget into a PNG and shares it; the monthly recap uses it too.
+
 ## Storage
 
 Without an account, records live in one file on the phone. Every change is written

@@ -1,12 +1,5 @@
-import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../camp/camp_time.dart';
 import '../camp/scene/scene_background.dart';
@@ -14,88 +7,28 @@ import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../logs/log_models.dart';
+import '../share/share_picture.dart';
 import 'analytics.dart';
 import 'analytics_provider.dart';
 import 'chart_card.dart';
 
-/// Hands a PNG with this file name to another app. Tests set their own.
-final sharePictureProvider =
-    Provider<Future<void> Function(String name, Uint8List png)>(
-      (ref) => _sharePicture,
-    );
-
-Future<void> _sharePicture(String name, Uint8List png) async {
-  final folder = await (await getTemporaryDirectory()).createTemp('recap');
-  try {
-    final file = File('${folder.path}/$name');
-    await file.writeAsBytes(png);
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path, mimeType: 'image/png')]),
-    );
-  } finally {
-    // The share screen works with a copy of its own.
-    await folder.delete(recursive: true);
-  }
-}
-
 /// A finished month on one card, which can be shared as a picture.
-class RecapScreen extends ConsumerStatefulWidget {
+class RecapScreen extends ConsumerWidget {
   const RecapScreen({super.key, required this.month});
 
   final Period month;
 
   @override
-  ConsumerState<RecapScreen> createState() => _RecapScreenState();
-}
-
-class _RecapScreenState extends ConsumerState<RecapScreen> {
-  final _card = GlobalKey();
-  var _busy = false;
-
-  Future<void> _share() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      final card =
-          _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await card.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      final month = dateKey(widget.month.start).substring(0, 7);
-      await ref.read(sharePictureProvider)(
-        'habeat-$month.png',
-        data!.buffer.asUint8List(),
-      );
-    } on Exception catch (error) {
-      debugPrint('Sharing the recap failed: $error');
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't share the picture. Please try again."),
-          ),
-        );
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final records = ref.watch(recordsProvider);
-    final title = monthNames[widget.month.start.month - 1];
     return AnalyticsPage(
-      title: '$title recap',
+      title: '${monthNames[month.start.month - 1]} recap',
       children: records == null
           ? null
           : [
-              RepaintBoundary(
-                key: _card,
-                child: _RecapCard(records, widget.month),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _busy ? null : _share,
-                child: Text(_busy ? 'One moment...' : 'Share as a picture'),
+              SharePicture(
+                name: 'habeat-${dateKey(month.start).substring(0, 7)}',
+                child: _RecapCard(records, month),
               ),
             ],
     );
