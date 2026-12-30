@@ -1,6 +1,7 @@
 import '../../core/pixel_art.dart';
 import '../../sound/sound_effects.dart';
 import 'spot.dart';
+import 'tap_move.dart';
 import 'visitor.dart';
 
 /// Perches up high, sleeps by day, and flies off.
@@ -25,16 +26,8 @@ class Owl extends Visitor {
   SoundEffect get sound => SoundEffect.owl;
 
   @override
-  List<PixelArt> get moving => _flying;
-
-  @override
-  bool get facesRight => false;
-
-  @override
-  int get stride => 4;
-
-  @override
-  int get climb => 1;
+  TapMove get move =>
+      LeavesCamp(_flying, facesRight: false, stride: 4, climb: 1);
 }
 
 const _owl = [

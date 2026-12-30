@@ -8,8 +8,8 @@ const _steps = [
   (
     Sprite('fire', size: 144),
     'Welcome to camp',
-    'Your habits keep a campfire burning. Keep it lit for 7 days and a fox '
-        'comes to stay. Others follow later.',
+    'Your habits keep a campfire burning. Keep it lit for 3 days and a '
+        'rabbit comes to stay. Others follow later.',
   ),
   (
     PixelIcon('routine', size: 120, color: AppColors.green),

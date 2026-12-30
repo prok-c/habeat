@@ -34,8 +34,13 @@ flutter run --flavor uat
 The campsite in `lib/camp` is made of parts. `scene` has the layers, such as the sky
 and the fire, each drawing itself from the time of day and a step counter. `visitors` has
 one file for each animal, with its drawings and the spots it likes. To add one, write
-its file, list it in `all_visitors.dart` and give it a number of days in
-`lib/game/progress.dart`. It also needs a sound.
+its file, list it in `all_visitors.dart` and give it a milestone in
+`lib/game/progress.dart`. It also needs a sound and a move for when it is tapped:
+`tap_move.dart` has one for leaving the camp and one for staying in its spot.
+
+A milestone is an amount of a `Feat`: the best streak, or a total such as quests done.
+For a new kind of total, add it to `Feat` and give `computeProgress` the days on which it
+grew. That is all, because records from before the change count too.
 
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.

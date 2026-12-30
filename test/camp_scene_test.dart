@@ -4,8 +4,11 @@ import 'package:habeat/camp/camp_scene.dart';
 import 'package:habeat/camp/camp_time.dart';
 import 'package:habeat/camp/visitors/all_visitors.dart';
 import 'package:habeat/camp/visitors/spot.dart';
+import 'package:habeat/camp/visitors/squirrel.dart';
+import 'package:habeat/camp/visitors/tap_move.dart';
 import 'package:habeat/camp/visitors/visitor.dart';
 import 'package:habeat/camp/visitors/visitor_choice.dart';
+import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/pixel_art.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/providers.dart';
@@ -24,23 +27,25 @@ class _Extra extends Visitor {
   final List<Spot> spots;
 
   @override
-  PixelArt resting(int tick, {required bool isDark}) => moving.first;
+  PixelArt resting(int tick, {required bool isDark}) =>
+      throw UnimplementedError();
   @override
   SoundEffect get sound => SoundEffect.fox;
   @override
-  List<PixelArt> get moving => throw UnimplementedError();
-  @override
-  bool get facesRight => true;
-  @override
-  int get stride => 1;
+  TapMove get move => throw UnimplementedError();
 }
 
 void main() {
   group('every visitor', () {
-    test('has days to arrive after, in the order of the list', () {
+    test('has a milestone, in the order of the list', () {
       expect([for (final v in allVisitors) v.name], visitors.keys);
-      final days = visitors.values.toList();
-      expect(days, [...days]..sort());
+      for (final feat in Feat.values) {
+        final goals = [
+          for (final milestone in visitors.values)
+            if (milestone.feat == feat) milestone.goal,
+        ];
+        expect(goals, [...goals]..sort());
+      }
     });
 
     test('has enough different spots', () {
@@ -59,21 +64,37 @@ void main() {
           final art = visitor.resting(tick, isDark: tick.isEven);
           expect((art.width, art.height), (16, 16));
         }
-        for (final art in visitor.moving) {
-          expect(art.width, visitor.moving.first.width);
-          expect(art.rows.map((row) => row.length).toSet(), {art.width});
+        for (final spot in visitor.spots) {
+          for (var step = 0; step < visitor.move.steps(spot); step++) {
+            final pose = visitor.move.pose(step, spot);
+            for (final art in [?pose.art, ?pose.behind?.art]) {
+              expect(art.rows.map((row) => row.length).toSet(), {art.width});
+            }
+          }
+        }
+        if (visitor.move case LeavesCamp(:final moving)) {
+          expect(moving.map((art) => art.width).toSet(), hasLength(1));
         }
       });
 
       for (final spot in visitor.spots) {
-        test('${visitor.name} leaves ${spot.name} and comes back', () {
+        test('${visitor.name} makes its move at ${spot.name}', () {
           final placed = VisitorAtSpot(visitor, spot);
           final poses = [
             for (var step = 0; step <= placed.outing; step++)
               placed.pose(80, step),
           ];
           expect(poses.first.isStartled, isTrue);
+          expect(poses.last.art, placed.pose(80, null).art);
+          expect((poses.last.x, poses.last.y), (spot.x, spot.y));
           final gone = poses.indexWhere((pose) => pose.art == null);
+          if (visitor.move is! LeavesCamp) {
+            expect(gone, -1);
+            for (final pose in poses) {
+              expect((pose.x - spot.x).abs(), lessThan(3));
+            }
+            return;
+          }
           final back = poses.lastIndexWhere((pose) => pose.art == null);
           expect(back - gone, greaterThan(8));
           // It is at the edge when it disappears and when it returns.
@@ -81,10 +102,21 @@ void main() {
             final right = pose.x + pose.art!.width;
             expect(right <= 8 || pose.x >= 122, isTrue);
           }
-          expect(poses.last.art, placed.pose(80, null).art);
-          expect((poses.last.x, poses.last.y), (spot.x, spot.y));
         });
       }
+    }
+  });
+
+  test('a dropped acorn lands on the ground, wherever it falls from', () {
+    for (final spot in const Squirrel().spots) {
+      final move = const Squirrel().move;
+      final heights = [
+        for (var step = 0; step < move.steps(spot); step++)
+          move.pose(step, spot).behind!.y,
+      ];
+      expect(heights.first, spot.y + 10);
+      expect(heights.last, 64);
+      expect(heights.every((y) => y <= 64), isTrue);
     }
   });
 
@@ -106,6 +138,12 @@ void main() {
     expect(names([], []), isEmpty);
     expect(names(['fox', 'owl'], []), ['fox', 'owl']);
     expect(names(['fox', 'owl', 'stag'], ['owl']), ['fox', 'stag']);
+    // The latest three, whatever their place in the list.
+    expect(names(['fox', 'owl', 'stag', 'rabbit'], []), [
+      'owl',
+      'stag',
+      'rabbit',
+    ]);
     // Sent away on another phone, but not here yet.
     expect(names(['fox'], ['stag']), ['fox']);
   });
@@ -115,10 +153,12 @@ void main() {
   ) async {
     for (final (best, names) in [
       (0, <String>{}),
-      (6, <String>{}),
-      (7, {'fox'}),
-      (30, {'fox', 'owl'}),
-      (100, {'fox', 'owl', 'stag'}),
+      (2, <String>{}),
+      (3, {'rabbit'}),
+      (7, {'rabbit', 'fox'}),
+      (14, {'rabbit', 'fox', 'hedgehog'}),
+      (30, {'fox', 'hedgehog', 'owl'}),
+      (100, {'hedgehog', 'owl', 'stag'}),
     ]) {
       await tester.pumpWidget(
         ProviderScope(
@@ -126,7 +166,15 @@ void main() {
           overrides: [
             docStoreProvider.overrideWithValue(MemoryDocStore()),
             progressProvider.overrideWithValue(
-              Progress(xp: 0, fire: Streak(best: best)),
+              Progress(
+                xp: 0,
+                feats: {
+                  Feat.streak: [
+                    for (var i = 0; i < best; i++)
+                      dateKey(addDays(DateTime(2027), i)),
+                  ],
+                },
+              ),
             ),
           ],
           child: const MaterialApp(home: CampScene(child: SizedBox())),

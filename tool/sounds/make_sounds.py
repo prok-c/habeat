@@ -192,6 +192,41 @@ def stag():
     return line(*((at, loud, hoof()) for at, loud in steps))
 
 
+def rabbit():
+    """Three soft hops."""
+    t = seconds(0.1)
+    thump = edges(tone(190 + 200 * np.exp(-t * 50), 0.1, SOFT) * np.exp(-t * 35), 0.002)
+    boing = edges(tone(420 + 2600 * t, 0.1, SOFT) * np.exp(-t * 30), 0.004)
+    hop = line((0, 0.4, boing), (0.09, 1, thump))
+    return line((0, 1, hop), (0.22, 0.8, hop), (0.44, 0.6, hop))
+
+
+def hedgehog():
+    """Two sniffs, then it rolls up."""
+    # Its own noise, so that the sounds made after it stay as they are.
+    own = np.random.default_rng(14)
+
+    def sniff(length, start, end):
+        t = np.linspace(0, 1, len(seconds(length)))
+        return edges(band(own.standard_normal(len(t)), start, end) * np.sin(np.pi * t) ** 2)
+
+    t = seconds(0.22)
+    roll = edges(tone(620 - 1500 * t, 0.22, SOFT) * np.exp(-t * 9), 0.01, 0.05)
+    return line((0, 1, sniff(0.09, 900, 3000)), (0.13, 1, sniff(0.09, 1100, 3400)), (0.28, 0.35, roll))
+
+
+def firefly():
+    """A shimmer that swells and fades."""
+    return echo(tune(["E6", "B6", "E7", "G#7", "E7"], 0.09, 0.7, BELL, 5), 0.18, 0.3, 2)
+
+
+def squirrel():
+    """Chatters, and its acorn hits the ground."""
+    chatter = [(i * 0.07, 0.5, chirp(0.05, 1900, 1300)) for i in range(4)]
+    knock = pluck("A4", 0.12, SOFT, 32)
+    return line(*chatter, (0.75, 1, knock), (0.93, 0.5, knock), (1.03, 0.25, knock))
+
+
 def star():
     notes = ["E7", "C7", "A6", "G6", "E6", "D6", "C6"]
     return echo(tune(notes, 0.045, 0.4, SOFT, 9), 0.13, 0.35, 3)
@@ -515,7 +550,8 @@ def write(sound, target, peak, *options):
 EFFECT_PEAKS = {
     tap: 0.25, tick: 0.45, untick: 0.4, log: 0.45, save: 0.4, level_up: 0.7,
     visitor: 0.65, fire: 0.6, fox: 0.4, owl: 0.65, stag: 0.8, star: 0.4,
-    birds: 0.35, focus_start: 0.65,
+    birds: 0.35, focus_start: 0.65, rabbit: 0.5, hedgehog: 0.45, firefly: 0.4,
+    squirrel: 0.45,
 }  # fmt: skip
 
 if __name__ == "__main__":

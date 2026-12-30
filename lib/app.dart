@@ -75,12 +75,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   void _celebrate(Progress before, Progress now) {
-    final arrived = now.arrivedVisitors
-        .toSet()
-        .difference(before.arrivedVisitors.toSet())
-        .firstOrNull;
-    final (sound, message) = arrived != null
-        ? (SoundEffect.visitor, 'The $arrived came to your camp!')
+    final arrived = now.arrivedVisitors.toSet().difference(
+      before.arrivedVisitors.toSet(),
+    );
+    final (sound, message) = arrived.isNotEmpty
+        ? (
+            SoundEffect.visitor,
+            'The ${arrived.join(' and the ')} came to your camp!',
+          )
         : now.level > before.level
         ? (SoundEffect.levelUp, 'Level ${now.level}!')
         : now.fire.current > before.fire.current

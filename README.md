@@ -44,7 +44,8 @@ There is no iPhone version yet.
 | Focus for 25 minutes | 2 XP |
 | Do at least half of your day's quests | Your fire burns another day |
 | Keep the fire going for 7 days | A spare log, which covers one missed day |
-| Reach 7, 30 and 100 days | A fox, an owl and a stag come to stay |
+| Keep the fire going for 3, 7, 14, 30 and 100 days | A rabbit, a fox, a hedgehog, an owl and a stag come to stay |
+| Finish 10 and 100 quests in all | A firefly and a squirrel come to stay |
 
 You never lose XP, and days with nothing planned don't put your fire out.
 

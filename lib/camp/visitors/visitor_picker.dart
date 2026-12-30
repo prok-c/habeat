@@ -120,7 +120,7 @@ class _VisitorCard extends StatelessWidget {
                     ? 'At camp'
                     : arrived
                     ? 'Away'
-                    : '${visitors[visitor.name]} days',
+                    : visitors[visitor.name]!.label,
                 style: quietStyle.copyWith(
                   color: isHere ? AppColors.green : null,
                 ),

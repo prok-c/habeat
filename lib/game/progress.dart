@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../core/dates.dart';
 import '../routine/routine_models.dart';
 
@@ -7,8 +9,40 @@ const xpPerLoggedDay = 5;
 /// A spare log is earned each time the fire has burned this many more days.
 const daysPerSpareLog = 7;
 
-/// Animals that join the camp, by the length of the best fire.
-const visitors = {'fox': 7, 'owl': 30, 'stag': 100};
+/// What brings animals to the camp. To add one, such as notes written, name it
+/// here and give [computeProgress] the days it grew on.
+enum Feat {
+  /// The length of the best fire.
+  streak('days'),
+
+  /// All quests ever done.
+  quests('quests');
+
+  const Feat(this.unit);
+
+  final String unit;
+}
+
+/// How much of a [feat] it takes.
+class Milestone {
+  const Milestone(this.feat, this.goal);
+
+  final Feat feat;
+  final int goal;
+
+  String get label => '$goal ${feat.unit}';
+}
+
+/// Animals that join the camp, roughly in the order in which they arrive.
+const visitors = {
+  'rabbit': Milestone(Feat.streak, 3),
+  'firefly': Milestone(Feat.quests, 10),
+  'fox': Milestone(Feat.streak, 7),
+  'hedgehog': Milestone(Feat.streak, 14),
+  'owl': Milestone(Feat.streak, 30),
+  'squirrel': Milestone(Feat.quests, 100),
+  'stag': Milestone(Feat.streak, 100),
+};
 
 class Streak {
   const Streak({this.current = 0, this.best = 0});
@@ -30,6 +64,7 @@ class Progress {
     this.fedToday = false,
     this.spareLogs = 0,
     this.habits = const {},
+    this.feats = const {},
   });
 
   final int xp;
@@ -43,6 +78,10 @@ class Progress {
 
   /// Streaks by activity id, counting only the days it was planned.
   final Map<String, Streak> habits;
+
+  /// For each feat the date keys on which it grew, oldest first. One day can be
+  /// in there more than once: the tenth is the day it reached 10.
+  final Map<Feat, List<String>> feats;
 
   /// Going from level n to the next takes n × 100 XP.
   int get level {
@@ -58,9 +97,18 @@ class Progress {
 
   static int xpAtLevel(int level) => level * (level - 1) * 50;
 
-  Iterable<String> get arrivedVisitors => visitors.entries
-      .where((visitor) => fire.best >= visitor.value)
-      .map((visitor) => visitor.key);
+  /// The animals that have come, the latest one last.
+  List<String> get arrivedVisitors {
+    final arrivals = [
+      for (final MapEntry(key: name, value: milestone) in visitors.entries)
+        if (feats[milestone.feat] case final days?
+            when days.length >= milestone.goal)
+          (day: days[milestone.goal - 1], name: name),
+    ];
+    // Sorting alone could swap those that came on the same day.
+    mergeSort(arrivals, compare: (a, b) => a.day.compareTo(b.day));
+    return [for (final arrival in arrivals) arrival.name];
+  }
 }
 
 Progress computeProgress({
@@ -73,9 +121,16 @@ Progress computeProgress({
   final ticks = done.values.fold(0, (sum, ids) => sum + ids.length);
   final xp = ticks * xpPerActivity + loggedDays * xpPerLoggedDay + focusXp;
   final sorted = [...routines]..sort((a, b) => a.start.compareTo(b.start));
-  if (sorted.isEmpty) return Progress(xp: xp);
+  final questDays = [
+    for (final day in done.keys.sorted())
+      for (var i = 0; i < done[day]!.length; i++) day,
+  ];
+  if (sorted.isEmpty) {
+    return Progress(xp: xp, feats: {Feat.quests: questDays});
+  }
 
   var fire = const Streak();
+  final longerDays = <String>[];
   var spareLogs = 0;
   var fedToday = false;
   final habits = <String, Streak>{};
@@ -110,7 +165,9 @@ Progress computeProgress({
       continue;
     }
     if (planned.where(finished.contains).length * 2 >= planned.length) {
+      final best = fire.best;
       fire = fire.extended;
+      if (fire.best > best) longerDays.add(key);
       if (fire.current % daysPerSpareLog == 0) spareLogs++;
       if (isToday) fedToday = true;
     } else if (!isToday && fire.current > 0) {
@@ -127,5 +184,6 @@ Progress computeProgress({
     fedToday: fedToday,
     spareLogs: spareLogs,
     habits: habits,
+    feats: {Feat.streak: longerDays, Feat.quests: questDays},
   );
 }

@@ -589,11 +589,12 @@ void main() {
     // One that hasn't arrived can't be called.
     await tester.tap(find.text('Owl'));
     await tester.pumpAndSettle();
-    expect(find.text('0 of 3 at camp'), findsOneWidget);
+    // The rabbit is still there.
+    expect(find.text('1 of 3 at camp'), findsOneWidget);
 
     await tester.tap(find.text('Fox'));
     await tester.pumpAndSettle();
-    expect(find.text('At camp'), findsOneWidget);
+    expect(find.text('At camp'), findsNWidgets(2));
     expect(store.docs['profile/camp'], {'away': <String>[]});
   });
 

@@ -246,11 +246,15 @@ void main() {
           ('streak-400', 400),
         ]) {
           final progress = await progressOf(name, today);
+          final quests = testRecords(testPeople[name]!).entries
+              .where((doc) => doc.key.startsWith('routineDays/'))
+              .fold(0, (sum, doc) => sum + (doc.value['done']! as Map).length);
           expect(progress.fire.current, streak, reason: '$name on $today');
-          expect(
-            progress.arrivedVisitors,
-            visitors.keys.where((visitor) => visitors[visitor]! <= streak),
-          );
+          expect(progress.arrivedVisitors.toSet(), {
+            for (final MapEntry(key: visitor, value: Milestone(:feat, :goal))
+                in visitors.entries)
+              if (goal <= (feat == Feat.streak ? streak : quests)) visitor,
+          });
           expect(
             progress.fedToday,
             name.startsWith('streak-') && !name.contains('tick'),
