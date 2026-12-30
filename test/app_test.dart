@@ -301,7 +301,7 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Reading | 2027'));
+    await tester.tap(find.text('Reading'));
     await tester.pumpAndSettle();
     // Days that haven't come can't be edited, and 29 February isn't there.
     expect(find.byKey(const ValueKey('day-2027-02-29')), findsNothing);
@@ -317,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Everybody keeps the Mood log.
-    expect(find.text('Mood | 2027'), findsOneWidget);
+    expect(find.text('Mood'), findsOneWidget);
     expect(find.byTooltip('Delete Mood'), findsNothing);
     await tester.tap(find.byTooltip('Delete Reading'));
     await tester.pumpAndSettle();
@@ -332,6 +332,43 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(store.docs.keys, ['profile/score']);
+  });
+
+  testWidgets('the logs tab shows one year at a time', (tester) async {
+    await open(tester, {
+      ...study,
+      'logs/old': {'title': 'Chess', 'year': 2025, 'position': 1},
+      'logs/old2': {'title': 'Piano', 'year': 2025, 'position': 2},
+    });
+    await tester.tap(find.text('Logs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Study'), findsOneWidget);
+    expect(find.text('Chess'), findsNothing);
+
+    await tester.tap(find.byTooltip('Choose a year'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2025'));
+    await tester.pumpAndSettle();
+    expect(find.text('Study'), findsNothing);
+    expect(find.text('Piano'), findsOneWidget);
+
+    // Swiping stays within the year.
+    await tester.tap(find.text('Chess'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1/2'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // A new log's year is shown once it is created.
+    await tester.tap(find.bySemanticsLabel('New log'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Reading');
+    await tester.enterText(find.byType(TextFormField).last, '2024');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('2024'), findsOneWidget);
+    expect(find.text('Reading'), findsOneWidget);
+    expect(find.text('Chess'), findsNothing);
   });
 
   testWidgets('it saves every minute and on tapping Save, and says so', (
@@ -436,7 +473,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
-    expect(find.text('Study | 2027'), findsOneWidget);
+    expect(find.text('Study'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
@@ -449,7 +486,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
-    expect(find.text('Study | 2027'), findsNothing);
+    expect(find.text('Study'), findsNothing);
   });
 
   testWidgets('records can be exported and the account deleted', (
@@ -556,7 +593,8 @@ void main() {
     expect(find.text('Test data'), findsOne);
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('0 of 2'), findsOne);
-    expect(find.text('Study | 2027'), findsNothing);
+    // The test person's own quest, and not the real log of the same name.
+    expect(find.text('Study'), findsOne);
 
     // The hundredth day brings the stag.
     await tester.ensureVisible(find.text('Gym'));
@@ -607,22 +645,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('30 days'), findsOneWidget);
 
-    await tester.tap(find.text('Fox'));
+    await tester.longPress(find.text('Fox'));
     await tester.pumpAndSettle();
     expect(find.text('Away'), findsOneWidget);
     expect(store.docs['profile/camp'], {
       'away': ['fox'],
     });
-    // One that hasn't arrived can't be called.
-    await tester.tap(find.text('Owl'));
+    // One that hasn't arrived can't be called, and only tells about itself.
+    await tester.longPress(find.text('Owl'));
     await tester.pumpAndSettle();
     // The rabbit is still there.
     expect(find.text('1 of 3 at camp'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Fox'));
+    await tester.longPress(find.text('Fox'));
     await tester.pumpAndSettle();
     expect(find.text('At camp'), findsNWidgets(2));
     expect(store.docs['profile/camp'], {'away': <String>[]});
+  });
+
+  testWidgets('tapping a visitor opens a window about it', (tester) async {
+    final store = await open(tester, {
+      for (var ago = 0; ago < 4; ago++)
+        'routineDays/${dateKey(addDays(today, -ago))}': {
+          'done': {for (var i = 0; i < 5; i++) 'q$i': true},
+        },
+    });
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Squirrel'), 100);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cat'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('takes a nap'), findsOneWidget);
+    await tester.tap(find.text('Send away'));
+    await tester.pumpAndSettle();
+    expect(store.docs['profile/camp'], {
+      'away': ['cat'],
+    });
+    await tester.tap(find.text('Bring to camp'));
+    await tester.pumpAndSettle();
+    expect(store.docs['profile/camp'], {'away': <String>[]});
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Squirrel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You have done 20 so far'), findsOneWidget);
+    expect(find.text('Bring to camp'), findsNothing);
   });
 
   testWidgets('a session started from a quest counts and earns XP', (

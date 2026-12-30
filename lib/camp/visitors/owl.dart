@@ -12,6 +12,11 @@ class Owl extends Visitor {
   String get name => 'owl';
 
   @override
+  String get about =>
+      'Perches up high, awake by night and asleep by day. '
+      'When you tap it, it flies off for a while.';
+
+  @override
   List<Spot> get spots => const [
     Spot.tentTop,
     Spot.rightTreetop,

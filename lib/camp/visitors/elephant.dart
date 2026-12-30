@@ -13,6 +13,11 @@ class Elephant extends Visitor {
   String get name => 'elephant';
 
   @override
+  String get about =>
+      'A small one with big ears. '
+      'When you tap it, it sprays water over itself.';
+
+  @override
   List<Spot> get spots => const [Spot.meadow, Spot.trees, Spot.fireside];
 
   @override

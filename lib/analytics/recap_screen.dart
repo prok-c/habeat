@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../camp/camp_time.dart';
+import '../camp/scene/scene_background.dart';
 import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
@@ -163,12 +165,7 @@ class _RecapCard extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            const Image(
-              image: AssetImage('assets/sprites/scene_dusk.png'),
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.none,
-              excludeFromSemantics: true,
-            ),
+            const SceneBackground(CampTime.dusk),
             Positioned(
               left: 57 * pixel,
               top: 51 * pixel,

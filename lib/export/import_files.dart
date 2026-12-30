@@ -186,6 +186,16 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
   },
   ['profile', 'camp'] => {
     'away': (value) => value == null || _isTexts(value, most: 100),
+    'bought': (value) =>
+        value == null ||
+        value is Map &&
+            value.length <= 100 &&
+            value.values.every((price) => price is int && price >= 0),
+    'looks': (value) =>
+        value == null ||
+        value is Map &&
+            value.length <= 100 &&
+            value.values.every((look) => look is String && look.length <= 100),
   },
   _ => null,
 };

@@ -23,7 +23,7 @@ const records = {
   'focusDays/2027-01-04': { sessions: { 1: { minutes: 25, activityId: null } } },
   'profile/score': { deletedDays: 2 },
   'profile/focus': { focus: 25, rest: 5 },
-  'profile/camp': { away: ['fox', 'owl'] },
+  'profile/camp': { away: ['fox', 'owl'], bought: { castle: 100 }, looks: { home: 'castle' } },
   'timer/current': { startedAt: 1, focus: 25, rest: 5, activityId: null },
 };
 
@@ -78,6 +78,9 @@ test('oversized and unknown data is refused', async () => {
   await assertFails(setDoc(day, { extra: 1 }));
   await assertFails(setDoc(doc(me, 'users/me/logs/a'), { title: 't'.repeat(101) }));
   await assertFails(setDoc(doc(me, 'users/me/profile/camp'), { away: Array(101).fill('a') }));
+  const many = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`a${i}`, 1]));
+  await assertFails(setDoc(doc(me, 'users/me/profile/camp'), { bought: many }));
+  await assertFails(setDoc(doc(me, 'users/me/profile/camp'), { looks: many }));
   await assertFails(setDoc(doc(me, 'users/me/elsewhere/a'), { a: 1 }));
   await assertFails(setDoc(doc(me, 'shared/a'), { a: 1 }));
 });

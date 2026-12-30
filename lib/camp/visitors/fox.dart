@@ -12,6 +12,11 @@ class Fox extends Visitor {
   String get name => 'fox';
 
   @override
+  String get about =>
+      'Sits by the fire and wags its tail. '
+      'When you tap it, it runs off for a while.';
+
+  @override
   List<Spot> get spots => const [Spot.fireside, Spot.meadow, Spot.trees];
 
   @override

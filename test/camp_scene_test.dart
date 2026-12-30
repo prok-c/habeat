@@ -24,6 +24,8 @@ class _Extra extends Visitor {
   @override
   final String name;
   @override
+  String get about => throw UnimplementedError();
+  @override
   final List<Spot> spots;
 
   @override
@@ -78,7 +80,7 @@ void main() {
       });
 
       for (final spot in visitor.spots) {
-        test('${visitor.name} makes its move at ${spot.name}', () {
+        test('${visitor.name} makes its move at ${(spot.x, spot.y)}', () {
           final placed = VisitorAtSpot(visitor, spot);
           final poses = [
             for (var step = 0; step <= placed.outing; step++)

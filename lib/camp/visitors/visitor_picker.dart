@@ -5,45 +5,41 @@ import '../../core/pixel.dart';
 import '../../core/pixel_art.dart';
 import '../../core/theme.dart';
 import '../../game/progress.dart';
+import '../camp_look.dart';
 import 'all_visitors.dart';
+import 'milestone_label.dart';
 import 'visitor.dart';
 import 'visitor_choice.dart';
+import 'visitor_window.dart';
 
 const _perRow = 3;
 
-/// Every visitor. Tapping one that has arrived sends it away or calls it back.
+/// Every visitor. Tapping one tells about it, and holding one that has arrived
+/// sends it away or calls it back.
 class VisitorPicker extends ConsumerWidget {
   const VisitorPicker(this.progress, {super.key});
 
   final Progress progress;
 
   void _toggle(BuildContext context, WidgetRef ref, Visitor visitor) {
-    final here = {for (final v in ref.read(atCampProvider)) v.name};
-    if (!here.remove(visitor.name)) {
-      if (here.length == maxAtCamp) {
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Your camp has room for $maxAtCamp visitors. '
-                'Tap one to send it away first.',
-              ),
-            ),
-          );
-        return;
-      }
-      here.add(visitor.name);
-    }
-    ref.read(visitorChoiceProvider).setAway([
-      for (final name in progress.arrivedVisitors)
-        if (!here.contains(name)) name,
-    ]);
+    Feedback.forLongPress(context);
+    if (toggleAtCamp(ref, progress, visitor)) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Your camp has room for $maxAtCamp visitors. '
+            'Hold one to send it away first.',
+          ),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final here = ref.watch(atCampProvider);
+    final here = {for (final v in ref.watch(atCampProvider)) v.name};
+    final look = ref.watch(campLookProvider);
     final arrived = {...progress.arrivedVisitors};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -54,11 +50,15 @@ class VisitorPicker extends ConsumerWidget {
               ? null
               : '${here.length} of $maxAtCamp at camp',
         ),
-        if (arrived.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text('Tap to choose who stays', style: quietStyle),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Text(
+            arrived.isEmpty
+                ? 'Tap one to see how it comes to your camp'
+                : 'Tap to meet one. Hold to bring it or send it away.',
+            style: quietStyle,
           ),
+        ),
         for (var start = 0; start < allVisitors.length; start += _perRow)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -70,9 +70,11 @@ class VisitorPicker extends ConsumerWidget {
                     child: i >= allVisitors.length
                         ? const SizedBox.shrink()
                         : _VisitorCard(
-                            allVisitors[i],
-                            isHere: here.contains(allVisitors[i]),
-                            onTap: arrived.contains(allVisitors[i].name)
+                            look.lookOf(allVisitors[i]),
+                            isHere: here.contains(allVisitors[i].name),
+                            onTap: () =>
+                                showVisitorWindow(context, allVisitors[i]),
+                            onHold: arrived.contains(allVisitors[i].name)
                                 ? () => _toggle(context, ref, allVisitors[i])
                                 : null,
                           ),
@@ -86,31 +88,40 @@ class VisitorPicker extends ConsumerWidget {
 }
 
 class _VisitorCard extends StatelessWidget {
-  const _VisitorCard(this.visitor, {required this.isHere, required this.onTap});
+  const _VisitorCard(
+    this.visitor, {
+    required this.isHere,
+    required this.onTap,
+    required this.onHold,
+  });
 
   final Visitor visitor;
   final bool isHere;
+  final VoidCallback onTap;
 
   /// Null until it has arrived.
-  final VoidCallback? onTap;
+  final VoidCallback? onHold;
 
   @override
   Widget build(BuildContext context) {
-    final arrived = onTap != null;
+    final hasArrived = onHold != null;
     return MergeSemantics(
       child: Semantics(
-        toggled: arrived ? isHere : null,
+        button: true,
         child: Panel(
           onTap: onTap,
+          onLongPress: onHold,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
           child: Column(
             children: [
+              MilestoneLabel(visitors[visitor.name]!),
+              const SizedBox(height: 8),
               Opacity(
-                opacity: arrived && !isHere ? 0.4 : 1,
+                opacity: hasArrived && !isHere ? 0.4 : 1,
                 child: PixelPicture(
                   visitor.resting(0, isDark: true),
                   size: 64,
-                  silhouette: arrived ? null : AppColors.background,
+                  silhouette: hasArrived ? null : AppColors.background,
                 ),
               ),
               const SizedBox(height: 8),
@@ -118,9 +129,9 @@ class _VisitorCard extends StatelessWidget {
               Text(
                 isHere
                     ? 'At camp'
-                    : arrived
+                    : hasArrived
                     ? 'Away'
-                    : visitors[visitor.name]!.label,
+                    : 'Not yet',
                 style: quietStyle.copyWith(
                   color: isHere ? AppColors.green : null,
                 ),

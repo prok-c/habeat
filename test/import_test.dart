@@ -48,6 +48,8 @@ void main() {
     'profile/focus': {'focus': 25, 'rest': 5},
     'profile/camp': {
       'away': ['fox', 'someone new'],
+      'bought': {'castle': 100},
+      'looks': {'home': 'castle'},
     },
   };
 
