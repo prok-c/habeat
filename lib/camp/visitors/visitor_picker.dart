@@ -111,6 +111,9 @@ class _VisitorCard extends StatelessWidget {
         child: Panel(
           onTap: onTap,
           onLongPress: onHold,
+          border: isHere
+              ? const BorderSide(width: 4, color: AppColors.gold)
+              : BorderSide.none,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
           child: Column(
             children: [
