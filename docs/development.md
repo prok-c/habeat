@@ -76,16 +76,17 @@ For another stage, add a line to `testPeople` in `tool/make_test_people.dart` an
 
 ## Sounds
 
-`tool/sounds/make_sounds.py` works out every sound, song and timer alert from plain
-waves and noise. Nothing is sampled or copied, so they fall under this repository's own
-license. After changing it, run it again and commit the files it writes.
+`tool/sounds/make_sounds.py` makes every sound, song and timer alert. All but the
+campfire is worked out from plain waves and noise, so it falls under this repository's
+own license. The campfire is a CC0 recording: its source and license are in
+`tool/sounds/recordings/README.md`. After changing it, run it again and commit the files it writes.
 
 To add an effect, write it there and name it in `lib/sound/sound_effects.dart`.
 
-Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or one
-of three brown noises. They play while the app is open. During a focus session they also play with the
-screen off, for which Android requires a foreground service of the type media playback
-and its notification (`playing_notice.dart`). Breaks are quiet. `just_audio` plays them,
+Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or one of
+three brown noises. They play while the app is open. During a focus session they also
+play with the screen off, for which Android requires a foreground service of the type
+media playback and its notification (`playing_notice.dart`). Breaks are quiet. `just_audio` plays them,
 because it repeats a file without a gap. Effects go through `audioplayers`, which starts
 short sounds faster. To add a background sound, write it so that its end runs into its
 start, then name it in `Track` and `Background`.

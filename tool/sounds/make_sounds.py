@@ -1,7 +1,7 @@
-"""Makes every sound and song in Habeat from scratch.
+"""Makes every sound and song in Habeat.
 
-All of it is worked out here from plain waves and noise. Nothing is sampled or
-copied, so there is no one else's license to follow.
+All but the campfire is worked out here from plain waves and noise. The campfire
+is a recording that is free for any use: see recordings/README.md.
 
 Needs Python with numpy and scipy, and ffmpeg. From the top folder, run:
 
@@ -19,6 +19,7 @@ from scipy.signal import butter, sosfilt
 ROOT = Path(__file__).resolve().parents[2]
 EFFECTS = ROOT / "assets/sounds"
 MUSIC = ROOT / "assets/music"
+RECORDINGS = Path(__file__).resolve().parent / "recordings"
 ALERTS = ROOT / "android/app/src/main/res/raw"
 RATE = 44100
 
@@ -462,52 +463,17 @@ def light_brown():
     return brown_noise(0.5)
 
 
-def campfire(crackles=9, snaps=0.25, glow=0.006):
-    """Dry wood popping. No hiss or roar that swells, as that sounds like wind.
-
-    [crackles] and [snaps] are how many there are a second, and [glow] is how
-    loud the low, even warmth beneath them is.
-    """
-    length = whole(150)
-    sides = np.stack([glow * around(length, between(60, 170)) for _ in range(2)])
-
-    def pop(at, loud, side, pitch, fade):
-        t = seconds(0.05)
-        # Wood is a small hollow thing: a click that rings at two pitches.
-        ring = np.sin(2 * np.pi * pitch * t) + 0.5 * np.sin(2 * np.pi * 2.3 * pitch * t)
-        body = (0.5 * noise(0.05) * np.exp(-t / fade * 2) + ring) * np.exp(-t / fade)
-        places = (int(at * RATE) + np.arange(len(t))) % sides.shape[1]
-        sides[0, places] += loud * np.sqrt((1 - side) / 2) * body
-        sides[1, places] += loud * np.sqrt((1 + side) / 2) * body
-
-    # Crackles come in little runs, from one spot in the fire.
-    runs = random.uniform(0, length, int(length * crackles / 3))
-    for start in runs:
-        side, pitch = random.uniform(-0.6, 0.6), random.uniform(900, 3800)
-        at, loud = start, min(0.4, 0.05 * (1 + random.pareto(1.8)))
-        for _ in range(random.geometric(1 / 3)):
-            tone_of_it = pitch * random.uniform(0.7, 1.5)
-            pop(at, loud * random.uniform(0.3, 1), side, tone_of_it, random.uniform(0.0004, 0.002))
-            at += random.exponential(0.045)
-    for at in random.uniform(0, length, int(length * snaps)):
-        side, loud = random.uniform(-0.4, 0.4), random.uniform(0.35, 0.8)
-        pop(at, loud, side, random.uniform(450, 1100), random.uniform(0.003, 0.006))
-        # Splinters follow the snap.
-        for _ in range(random.integers(2, 8)):
-            later = at + random.exponential(0.09)
-            pop(later, loud * random.uniform(0.1, 0.4), side, random.uniform(1200, 4500), 0.0012)
-    # The open air answers a little, or each pop sounds glued to the ear.
-    t = seconds(0.25)
-    size = sides.shape[1]
-    for i in range(2):
-        air = low(noise(0.25) * np.exp(-t * 22), 2500)
-        air *= 0.35 / np.sqrt(np.sum(air**2))
-        sides[i] += np.fft.irfft(np.fft.rfft(sides[i]) * np.fft.rfft(air, size), size)
-    sides = np.fft.irfft(
-        np.fft.rfft(sides) * between(50, 9000, 1)(np.fft.rfftfreq(size, 1 / RATE)), size
-    )
-    # Rounds off the loudest snaps, so that nobody jumps.
-    return turned(np.tanh(sides * 2.2))
+def campfire():
+    """A real fire, recorded close up."""
+    sides = recording("campfire.mp3")
+    # The end fades into the start, which hides the joint.
+    fade = RATE
+    size = (sides.shape[1] - fade) // 1024 * 1024
+    out = sides[:, :size].copy()
+    rise = np.linspace(0, np.pi / 2, fade)
+    out[:, :fade] = out[:, :fade] * np.sin(rise) + sides[:, size : size + fade] * np.cos(rise)
+    # Rounds off the loudest snaps, so that nobody jumps and the rest is not faint.
+    return turned(np.tanh(out * 6))
 
 
 # --- Files -----------------------------------------------------------------
@@ -519,6 +485,16 @@ def ffmpeg(source, target, *options):
          "-fflags", "+bitexact", "-flags:a", "+bitexact", *options, target],
         check=True,
     )  # fmt: skip
+
+
+def recording(name):
+    """Both sides of a file in the recordings folder."""
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", RECORDINGS / name,
+         "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    return np.frombuffer(raw, "<f4").reshape(-1, 2).T.astype(float)
 
 
 def write(sound, target, peak, *options):
@@ -549,7 +525,7 @@ if __name__ == "__main__":
         write(alert(), ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
     # The three noises differ in peak, so that they are equally loud.
     for song, peak in (
-        (morning, 0.8), (night, 0.6), (campfire, 0.8),
+        (morning, 0.8), (night, 0.6), (campfire, 0.7),
         (dark_brown, 0.48), (brown, 0.39), (light_brown, 0.34),
     ):  # fmt: skip
         write(song(), MUSIC / f"{song.__name__}.m4a", peak, "-c:a", "aac", "-b:a", "96k")
