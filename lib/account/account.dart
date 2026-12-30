@@ -12,20 +12,33 @@ class Account {
   final String email;
 }
 
+/// Google ended its prompt without an account. Either the person backed out, or
+/// Google refused this build, for example because its signing fingerprint is
+/// missing in Firebase. Google reports both the same way.
+class GoogleStopped implements Exception {
+  const GoogleStopped(this.reason);
+
+  /// Google's own words, if it gave any.
+  final String? reason;
+
+  @override
+  String toString() => 'GoogleStopped: $reason';
+}
+
 /// Signing in and the online copy that comes with it.
 abstract interface class Cloud {
   /// Who is signed in on this phone, also when offline.
   Account? get account;
 
-  /// Null when the person backs out.
-  Future<Account?> signIn();
+  /// Throws [GoogleStopped] when Google's prompt ends without an account.
+  Future<Account> signIn();
 
   /// Also removes the records from this phone. They stay in the cloud.
   Future<void> signOut();
 
-  /// Asks for the Google account again, as deleting an account needs. False
-  /// when the person backs out.
-  Future<bool> confirmIdentity();
+  /// Asks for the Google account again, as deleting an account needs.
+  /// Throws [GoogleStopped] when that doesn't happen.
+  Future<void> confirmIdentity();
 
   /// Deletes the signed-in account and its records, in the cloud and here.
   Future<void> deleteAccount();
@@ -78,11 +91,9 @@ class AccountKeeper extends Notifier<Account?> {
     }
   }
 
-  /// False when the person backs out.
-  Future<bool> signIn() async {
+  Future<void> signIn() async {
     final local = ref.read(localStoreProvider);
     final account = await _cloud.signIn();
-    if (account == null) return false;
     try {
       await _cloud.upload(account, {...local.docs}).timeout(uploadWait);
     } on Object {
@@ -91,7 +102,6 @@ class AccountKeeper extends Notifier<Account?> {
     }
     await local.clear();
     state = account;
-    return true;
   }
 
   Future<void> signOut() async {
@@ -106,10 +116,10 @@ class AccountKeeper extends Notifier<Account?> {
     }
   }
 
-  /// False when the person backs out. After a failure the account is still
-  /// there, though some records may be gone, and trying again finishes it.
-  Future<bool> deleteAccount() async {
-    if (!await _cloud.confirmIdentity()) return false;
+  /// After a failure the account is still there, though some records may be
+  /// gone, and trying again finishes it.
+  Future<void> deleteAccount() async {
+    await _cloud.confirmIdentity();
     // Off the account first, so nothing writes to it while it is deleted.
     final account = state;
     state = null;
@@ -119,7 +129,6 @@ class AccountKeeper extends Notifier<Account?> {
       state = account;
       rethrow;
     }
-    return true;
   }
 }
 

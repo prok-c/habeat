@@ -111,7 +111,7 @@ void main() {
 
     test('deletes the records and signs out', () async {
       final keeper = container.read(accountProvider.notifier);
-      expect(await keeper.deleteAccount(), isTrue);
+      await keeper.deleteAccount();
       expect(container.read(accountProvider), isNull);
       expect(cloud.account, isNull);
       expect(await inCloud(), isEmpty);
@@ -120,7 +120,7 @@ void main() {
     test('backing out at the Google prompt deletes nothing', () async {
       cloud.confirms = false;
       final keeper = container.read(accountProvider.notifier);
-      expect(await keeper.deleteAccount(), isFalse);
+      await expectLater(keeper.deleteAccount(), throwsA(isA<GoogleStopped>()));
       expect(container.read(accountProvider), FakeCloud.me);
       expect(await inCloud(), hasLength(1));
     });
@@ -155,7 +155,7 @@ void main() {
     test('moves the records on the phone to the account', () async {
       await cloud.storeOf(FakeCloud.me).merge('logs/b', {'title': 'Older'});
       expect(container.read(docStoreProvider), same(local));
-      expect(await container.read(accountProvider.notifier).signIn(), isTrue);
+      await container.read(accountProvider.notifier).signIn();
       expect(local.docs, isEmpty);
       final logs = await container.read(docStoreProvider).watch('logs').first;
       expect(logs.map((doc) => doc.id), unorderedEquals(['a', 'b']));

@@ -32,6 +32,7 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
         FirebaseException(code: 'user-mismatch') =>
           ' (that was a different Google account)',
         FirebaseException(:final code) => ' ($code)',
+        GoogleStopped(reason: final reason?) => ' (Google: $reason)',
         TimeoutException() => ' (no answer from the cloud)',
         _ => '',
       };
@@ -98,15 +99,14 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       ),
     );
     if (!(confirmed ?? false)) return;
-    if (await ref.read(accountProvider.notifier).deleteAccount()) {
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Your account and its records are deleted.'),
-          ),
-        );
-    }
+    await ref.read(accountProvider.notifier).deleteAccount();
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Your account and its records are deleted.'),
+        ),
+      );
   }
 
   @override
