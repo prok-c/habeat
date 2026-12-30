@@ -82,8 +82,8 @@ license. After changing it, run it again and commit the files it writes.
 
 To add an effect, write it there and name it in `lib/sound/sound_effects.dart`.
 
-Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or brown
-noise. They play while the app is open. During a focus session they also play with the
+Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or one
+of three brown noises. They play while the app is open. During a focus session they also play with the
 screen off, for which Android requires a foreground service of the type media playback
 and its notification (`playing_notice.dart`). Breaks are quiet. `just_audio` plays them,
 because it repeats a file without a gap. Effects go through `audioplayers`, which starts

@@ -433,10 +433,11 @@ def between(start, end, steep=2):
     )
 
 
-def brown_noise(fall=1.0):
-    """A deep, steady rush. A smaller [fall] is clearer and less muffled.
+def brown_noise(fall):
+    """A steady rush. The smaller [fall] is, the brighter it sounds.
 
-    With 1, each octave is 6 dB quieter than the one below: true brown noise.
+    With 1, each octave is 6 dB quieter than the one below: true brown noise,
+    which is muffled on a phone's speaker.
     """
 
     def shape(f):
@@ -447,6 +448,18 @@ def brown_noise(fall=1.0):
     length = whole(60)
     middle = around(length, shape)
     return turned(np.stack([middle + 0.5 * around(length, shape) for _ in range(2)]))
+
+
+def dark_brown():
+    return brown_noise(0.8)
+
+
+def brown():
+    return brown_noise(0.65)
+
+
+def light_brown():
+    return brown_noise(0.5)
 
 
 def campfire(crackles=9, snaps=0.25, glow=0.006):
@@ -534,5 +547,9 @@ if __name__ == "__main__":
         write(effect(), EFFECTS / f"{effect.__name__}.wav", peak, "-ar", "22050")
     for alert in (focus_done, break_over):
         write(alert(), ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
-    for song, peak in ((morning, 0.8), (night, 0.6), (campfire, 0.8), (brown_noise, 0.4)):
+    # The three noises differ in peak, so that they are equally loud.
+    for song, peak in (
+        (morning, 0.8), (night, 0.6), (campfire, 0.8),
+        (dark_brown, 0.48), (brown, 0.39), (light_brown, 0.34),
+    ):  # fmt: skip
         write(song(), MUSIC / f"{song.__name__}.m4a", peak, "-c:a", "aac", "-b:a", "96k")

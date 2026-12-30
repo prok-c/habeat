@@ -15,7 +15,9 @@ enum Track {
   morning('morning'),
   night('night'),
   campfire('campfire'),
-  brownNoise('brown_noise');
+  darkBrown('dark_brown'),
+  brown('brown'),
+  lightBrown('light_brown');
 
   const Track(this._file);
 

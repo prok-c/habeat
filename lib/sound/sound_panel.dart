@@ -41,8 +41,9 @@ class SoundPanel extends ConsumerWidget {
                 ),
               const SizedBox(height: 8),
               const Text(
-                'It plays while Habeat is open, and with the screen off while '
-                'you focus. Breaks are quiet.',
+                'The browns are steady noise, from deep to bright. Background '
+                'sound plays while Habeat is open, and with the screen off '
+                'while you focus. Breaks are quiet.',
                 style: quietStyle,
               ),
               const SizedBox(height: 8),

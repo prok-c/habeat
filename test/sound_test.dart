@@ -93,13 +93,13 @@ void main() {
       await sound.save(
         const SoundSettings(
           effects: SoundLevel(isOn: false, volume: 3),
-          background: Background.brownNoise,
+          background: Background.brown,
           backgroundVolume: 9,
         ),
       );
       final again = (await SoundFile.open(file)).settings;
       expect((again.effects.isOn, again.effects.volume), (false, 3));
-      expect(again.background, Background.brownNoise);
+      expect(again.background, Background.brown);
       expect(again.backgroundVolume, 9);
     });
 
@@ -275,15 +275,15 @@ void main() {
     expect(notice.end!.difference(now).inMinutes, 24);
 
     // It can be changed without leaving the timer.
-    await tester.tap(find.text('Brown noise'));
+    await tester.tap(find.text('Brown'));
     await pass(const Duration(seconds: 1));
-    expect(player.track, Track.brownNoise);
+    expect(player.track, Track.brown);
     expect(notice.sound, 'Brown noise');
 
     // The screen goes off.
     leave(tester);
     await pass(const Duration(minutes: 10));
-    expect(player.track, Track.brownNoise);
+    expect(player.track, Track.brown);
     expect(notice.sound, 'Brown noise');
 
     // The break starts by itself, without a frame being drawn, and is quiet
@@ -298,7 +298,7 @@ void main() {
 
     // Once it is over, the sound is back for as long as the app is open.
     await pass(const Duration(minutes: 5));
-    expect(player.track, Track.brownNoise);
+    expect(player.track, Track.brown);
     expect(notice.sound, isNull);
 
     // A paused session doesn't hold the phone awake.

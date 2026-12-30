@@ -43,11 +43,19 @@ enum Background {
   off('Off'),
   music('Music'),
   campfire('Campfire'),
-  brownNoise('Brown noise');
 
-  const Background(this.label);
+  // Steady noise, from deep to bright.
+  darkBrown('Dark brown', isNoise: true),
+  brown('Brown', isNoise: true),
+  lightBrown('Light brown', isNoise: true);
+
+  const Background(this.label, {this.isNoise = false});
 
   final String label;
+  final bool isNoise;
+
+  /// Clear on its own, away from the other choices.
+  String get fullName => isNoise ? '$label noise' : label;
 }
 
 @immutable

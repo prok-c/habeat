@@ -47,12 +47,14 @@ final backgroundKeeperProvider = Provider<void>((ref) {
       Background.off => null,
       Background.music => isDark ? Track.night : Track.morning,
       Background.campfire => Track.campfire,
-      Background.brownNoise => Track.brownNoise,
+      Background.darkBrown => Track.darkBrown,
+      Background.brown => Track.brown,
+      Background.lightBrown => Track.lightBrown,
     };
     // The notice comes first and goes last: Android silences an app that plays
     // with the screen off without one.
     if (track != null && isFocusing) {
-      notice.show(background.label, run.focusEndsAt);
+      notice.show(background.fullName, run.focusEndsAt);
       player.setBackground(track, loudness);
     } else {
       player.setBackground(track, loudness);

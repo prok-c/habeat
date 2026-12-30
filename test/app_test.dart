@@ -544,6 +544,8 @@ void main() {
     expect(find.text('Cloud save'), findsNothing);
     picked = backup;
     await tester.ensureVisible(find.text('Import'));
+    await tester.ensureVisible(find.text('Import'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Go back to your own records'), findsOne);
