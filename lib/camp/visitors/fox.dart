@@ -1,6 +1,7 @@
 import '../../core/pixel_art.dart';
 import '../../sound/sound_effects.dart';
 import 'spot.dart';
+import 'tap_move.dart';
 import 'visitor.dart';
 
 /// Sits by the fire, wags its tail, and runs off.
@@ -24,13 +25,7 @@ class Fox extends Visitor {
   SoundEffect get sound => SoundEffect.fox;
 
   @override
-  List<PixelArt> get moving => _running;
-
-  @override
-  bool get facesRight => true;
-
-  @override
-  int get stride => 5;
+  TapMove get move => LeavesCamp(_running, facesRight: true, stride: 5);
 }
 
 const _fox = [

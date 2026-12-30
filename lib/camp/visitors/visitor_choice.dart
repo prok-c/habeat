@@ -6,13 +6,13 @@ import '../../game/progress_provider.dart';
 import 'all_visitors.dart';
 import 'visitor.dart';
 
-/// Who is at camp, out of those who have [arrived]. When more could stay than
+/// Who is at camp, out of those who have [arrived], the latest one last. When more could stay than
 /// fit, the latest to arrive do, so a new visitor always shows up.
 List<Visitor> visitorsAtCamp(Iterable<String> arrived, Iterable<String> away) {
   final here = [
-    for (final visitor in allVisitors)
-      if (arrived.contains(visitor.name) && !away.contains(visitor.name))
-        visitor,
+    for (final name in arrived)
+      if (!away.contains(name))
+        allVisitors.firstWhere((visitor) => visitor.name == name),
   ];
   return here
       .skip(here.length > maxAtCamp ? here.length - maxAtCamp : 0)

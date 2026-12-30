@@ -122,7 +122,49 @@ void main() {
   test('visitors stay after the fire goes out', () {
     final progress = after(40, missed: {31, 32, 33, 34, 35, 36, 37, 38});
     expect(progress.fire.current, 1);
-    expect(progress.arrivedVisitors, ['fox', 'owl']);
+    expect(progress.arrivedVisitors, [
+      'rabbit',
+      'fox',
+      'firefly',
+      'hedgehog',
+      'owl',
+    ]);
+  });
+
+  test('some visitors come for all quests ever done, streak or not', () {
+    List<String> arrived(int quests, {List<Routine> routines = const []}) =>
+        computeProgress(
+          routines: routines,
+          // Two a week, so there is never a streak.
+          done: {
+            for (var i = 0; i < quests; i += 2)
+              dateKey(addDays(start, i ~/ 2 * 7)): {
+                'a',
+                if (i + 1 < quests) 'b',
+              },
+          },
+          loggedDays: 0,
+          today: addDays(start, 400),
+        ).arrivedVisitors;
+    expect(arrived(9), isEmpty);
+    expect(arrived(10), ['firefly']);
+    expect(arrived(99), ['firefly']);
+    expect(arrived(100), ['firefly', 'squirrel']);
+    expect(arrived(100, routines: [everyDay]), ['firefly', 'squirrel']);
+  });
+
+  test('visitors are listed in the order they came', () {
+    // 25 quests a day: the squirrel is there before the fox.
+    final progress = computeProgress(
+      routines: [everyDay],
+      done: {
+        for (var i = 0; i < 7; i++)
+          dateKey(addDays(start, i)): {'a', for (var n = 0; n < 24; n++) '$n'},
+      },
+      loggedDays: 0,
+      today: addDays(start, 6),
+    );
+    expect(progress.arrivedVisitors, ['firefly', 'rabbit', 'squirrel', 'fox']);
   });
 
   test('focus earns 2 XP for every 25 minutes', () {

@@ -1,6 +1,7 @@
 import '../../core/pixel_art.dart';
 import '../../sound/sound_effects.dart';
 import 'spot.dart';
+import 'tap_move.dart';
 import 'visitor.dart';
 
 /// Stands at the edge of the camp, listens, and leaps away.
@@ -24,16 +25,8 @@ class Stag extends Visitor {
   SoundEffect get sound => SoundEffect.stag;
 
   @override
-  List<PixelArt> get moving => _leaping;
-
-  @override
-  bool get facesRight => false;
-
-  @override
-  int get stride => 4;
-
-  @override
-  int get bounce => 3;
+  TapMove get move =>
+      LeavesCamp(_leaping, facesRight: false, stride: 4, bounce: 3);
 }
 
 const _stag = [

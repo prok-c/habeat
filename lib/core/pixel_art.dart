@@ -17,6 +17,12 @@ const _colors = {
   'T': Color(0xFF8A6A45),
   'c': Color(0xFFF1F7F4),
   'C': Color(0xFFCFE3EA),
+  'p': Color(0xFFE9A0A8),
+  'l': Color(0xFFE6F58A),
+  'L': Color(0xFF8FA84E),
+  // Light, which lets what is behind it through.
+  'g': Color(0x40FFE45C),
+  'G': Color(0x8CFFE45C),
 };
 
 /// A picture written as text: one letter is one pixel.
