@@ -63,6 +63,13 @@ class TimerNoticeTest {
     }
 
     @Test
+    fun `keeps the quest off a lock screen that hides private things`() {
+        notice.follow(timer, at(0))
+        val open = shown.allNotifications.single().publicVersion
+        assertEquals("25 min left, Focus time", open.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
     fun `a phase rings once`() {
         notice.follow(timer, at(0))
         notice.refresh(at(25))

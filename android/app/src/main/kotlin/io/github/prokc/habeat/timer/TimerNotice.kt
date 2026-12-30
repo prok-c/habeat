@@ -148,7 +148,10 @@ class TimerNotice(private val context: Context) {
     private val isExact get() = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
 
     /** The notification of the running timer. The [TimerService] needs one even without. */
-    fun running(now: Long = System.currentTimeMillis()): Notification {
+    fun running(now: Long = System.currentTimeMillis()) =
+        running(store.timer?.takeIf { it.phase(now) != Phase.OVER }, now)
+
+    private fun running(timer: FocusTimer?, now: Long): Notification {
         channel(RUNNING, "Pomodoro timer", "Shown while the timer runs", null)
         val builder = builder(RUNNING)
             .setOngoing(true)
@@ -159,8 +162,7 @@ class TimerNotice(private val context: Context) {
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
-        val timer = store.timer?.takeIf { it.phase(now) != Phase.OVER }
-            ?: return builder.setContentTitle("Focus time").build()
+        if (timer == null) return builder.setContentTitle("Focus time").build()
         val isPaused = timer.pausedAt != null
         builder.setShowWhen(!isPaused)
         if (!isPaused) {
@@ -173,6 +175,11 @@ class TimerNotice(private val context: Context) {
                 if (isPaused) button("Resume", RESUME, timer) else button("Pause", PAUSE, timer),
             )
             builder.addAction(action("Give up", open("giveUp")))
+        }
+        // On a lock screen that hides private things, the quest stays out.
+        if (timer.quest != null) {
+            builder.setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(running(timer.copy(quest = null), now))
         }
         cards.running(timer, now, ticking = isExact).putInto(context, builder)
         return builder.build()
