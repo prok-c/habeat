@@ -31,6 +31,21 @@ android {
         versionName = flutter.versionName
     }
 
+    // The app people use, and one to try changes in first. They install side by
+    // side and share no records.
+    flavorDimensions += "stage"
+    productFlavors {
+        create("prod") {
+            dimension = "stage"
+        }
+        create("uat") {
+            dimension = "stage"
+            applicationIdSuffix = ".uat"
+            // Android's app info shows which build is being tested.
+            versionNameSuffix = "-uat.${flutter.versionCode}"
+        }
+    }
+
     // Set by CI. The key has a fixed password, because the file itself is the
     // secret and never leaves the repository's secret store.
     val signingKey = System.getenv("HABEAT_SIGNING_KEY")

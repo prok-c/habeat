@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'account/account.dart';
 import 'camp/camp_screen.dart';
+import 'core/app_version.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
 import 'data/trial.dart';
@@ -24,7 +25,7 @@ class HabeatApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Habeat',
+    title: appName,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     builder: (_, child) => SaveSign(child: child!),
