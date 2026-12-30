@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'account/account.dart';
 import 'camp/camp_screen.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
@@ -10,6 +11,8 @@ import 'focus/focus_keeper.dart';
 import 'focus/focus_screen.dart';
 import 'game/progress.dart';
 import 'game/progress_provider.dart';
+import 'guide/guide_screen.dart';
+import 'guide/guide_seen.dart';
 import 'logs/logs_screen.dart';
 import 'saves/save_sign.dart';
 import 'sound/music_keeper.dart';
@@ -52,6 +55,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+  }
+
+  /// Shows the guide once, to people who are new.
+  void _welcome() {
+    final seen = ref.read(guideSeenProvider);
+    if (!mounted || seen.value) return;
+    seen.remember();
+    final isNew =
+        ref.read(accountProvider) == null &&
+        ref.read(localStoreProvider).docs.isEmpty;
+    if (!isNew) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
+    );
   }
 
   void _celebrate(Progress before, Progress now) {

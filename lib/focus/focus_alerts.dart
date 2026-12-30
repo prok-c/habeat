@@ -8,6 +8,13 @@ abstract interface class FocusAlerts {
   /// Asks to send notifications if needed. False when that isn't allowed.
   Future<bool> allow();
 
+  /// Whether Android lets the alerts ring at the exact moment. Otherwise it may
+  /// hold them back for a while to save battery.
+  Future<bool> areOnTime();
+
+  /// Opens the phone's setting for that, and waits until the person is back.
+  Future<void> askToBeOnTime();
+
   /// Replaces every alert that is still to come.
   Future<void> schedule(List<FocusAlert> alerts);
 }
@@ -55,11 +62,7 @@ class NotificationAlerts implements FocusAlerts {
       ),
     );
     // From before the alerts had their own sounds.
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.deleteNotificationChannel(channelId: 'focus');
+    await _android?.deleteNotificationChannel(channelId: 'focus');
   }
 
   /// The most alerts one timer has: focus over, and break over.
@@ -79,13 +82,27 @@ class NotificationAlerts implements FocusAlerts {
         iOS: const DarwinNotificationDetails(),
       );
 
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  @override
+  Future<bool> areOnTime() async {
+    await _ready;
+    return await _android?.canScheduleExactNotifications() ?? true;
+  }
+
+  @override
+  Future<void> askToBeOnTime() async {
+    await _ready;
+    await _android?.requestExactAlarmsPermission();
+  }
+
   @override
   Future<bool> allow() async {
     await _ready;
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+    final android = _android;
     if (android != null) {
       return await android.requestNotificationsPermission() ?? false;
     }
@@ -117,7 +134,7 @@ class NotificationAlerts implements FocusAlerts {
           AndroidScheduleMode.exactAllowWhileIdle,
         );
       } on PlatformException {
-        // Exact alarms can be switched off on some phones. Late beats never.
+        // Newer phones need the person's permission. Late beats never.
         await _schedule(
           id,
           alerts[index],

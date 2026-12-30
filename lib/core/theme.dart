@@ -125,6 +125,7 @@ ThemeData buildTheme() {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.text,
       contentTextStyle: text.bodyMedium!.copyWith(color: AppColors.background),
+      actionTextColor: AppColors.background,
       shape: shape,
       behavior: SnackBarBehavior.floating,
     ),

@@ -34,6 +34,12 @@ class _NoAlerts implements FocusAlerts {
   Future<bool> allow() async => true;
 
   @override
+  Future<bool> areOnTime() async => true;
+
+  @override
+  Future<void> askToBeOnTime() async {}
+
+  @override
   Future<void> schedule(List<FocusAlert> alerts) async {}
 }
 
