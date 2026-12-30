@@ -135,7 +135,14 @@ class _ShareButton extends StatelessWidget {
       onTap: () => Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const PostcardScreen())),
-      child: const Text('Share my camp', textAlign: TextAlign.center),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 12,
+        children: [
+          PixelIcon('share'),
+          Flexible(child: Text('Share my camp')),
+        ],
+      ),
     ),
   );
 }

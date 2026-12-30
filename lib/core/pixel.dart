@@ -112,18 +112,20 @@ class Panel extends StatelessWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
+    this.border = BorderSide.none,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final BorderSide border;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.card,
-    shape: const PixelBorder(),
+    shape: PixelBorder(side: border),
     clipBehavior: Clip.hardEdge,
     child: InkWell(
       onTap: onTap,
