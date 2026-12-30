@@ -1,4 +1,5 @@
-import 'firefly.dart';
+import 'cat.dart';
+import 'elephant.dart';
 import 'fox.dart';
 import 'hedgehog.dart';
 import 'owl.dart';
@@ -10,10 +11,11 @@ import 'visitor.dart';
 /// Every visitor there is, in the same order as the game's `visitors`.
 const allVisitors = <Visitor>[
   Rabbit(),
-  Firefly(),
+  Cat(),
   Fox(),
   Hedgehog(),
   Owl(),
   Squirrel(),
   Stag(),
+  Elephant(),
 ];

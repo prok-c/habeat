@@ -36,12 +36,13 @@ class Milestone {
 /// Animals that join the camp, roughly in the order in which they arrive.
 const visitors = {
   'rabbit': Milestone(Feat.streak, 3),
-  'firefly': Milestone(Feat.quests, 10),
+  'cat': Milestone(Feat.quests, 10),
   'fox': Milestone(Feat.streak, 7),
   'hedgehog': Milestone(Feat.streak, 14),
   'owl': Milestone(Feat.streak, 30),
   'squirrel': Milestone(Feat.quests, 100),
   'stag': Milestone(Feat.streak, 100),
+  'elephant': Milestone(Feat.quests, 500),
 };
 
 class Streak {

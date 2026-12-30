@@ -22,8 +22,9 @@ enum SoundEffect {
   stag('stag'),
   rabbit('rabbit'),
   hedgehog('hedgehog'),
-  firefly('firefly'),
-  squirrel('squirrel');
+  squirrel('squirrel'),
+  cat('cat'),
+  elephant('elephant');
 
   const SoundEffect(this._file);
 

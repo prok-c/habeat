@@ -125,7 +125,7 @@ void main() {
     expect(progress.arrivedVisitors, [
       'rabbit',
       'fox',
-      'firefly',
+      'cat',
       'hedgehog',
       'owl',
     ]);
@@ -147,10 +147,12 @@ void main() {
           today: addDays(start, 400),
         ).arrivedVisitors;
     expect(arrived(9), isEmpty);
-    expect(arrived(10), ['firefly']);
-    expect(arrived(99), ['firefly']);
-    expect(arrived(100), ['firefly', 'squirrel']);
-    expect(arrived(100, routines: [everyDay]), ['firefly', 'squirrel']);
+    expect(arrived(10), ['cat']);
+    expect(arrived(99), ['cat']);
+    expect(arrived(100), ['cat', 'squirrel']);
+    expect(arrived(499), ['cat', 'squirrel']);
+    expect(arrived(500), ['cat', 'squirrel', 'elephant']);
+    expect(arrived(100, routines: [everyDay]), ['cat', 'squirrel']);
   });
 
   test('visitors are listed in the order they came', () {
@@ -164,7 +166,7 @@ void main() {
       loggedDays: 0,
       today: addDays(start, 6),
     );
-    expect(progress.arrivedVisitors, ['firefly', 'rabbit', 'squirrel', 'fox']);
+    expect(progress.arrivedVisitors, ['cat', 'rabbit', 'squirrel', 'fox']);
   });
 
   test('focus earns 2 XP for every 25 minutes', () {
