@@ -13,6 +13,11 @@ class Cat extends Visitor {
   String get name => 'cat';
 
   @override
+  String get about =>
+      'Likes to sit close to the fire. '
+      'When you tap it, it stretches and takes a nap.';
+
+  @override
   List<Spot> get spots => const [Spot.fireside, Spot.meadow, Spot.trees];
 
   @override

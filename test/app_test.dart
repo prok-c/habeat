@@ -645,22 +645,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('30 days'), findsOneWidget);
 
-    await tester.tap(find.text('Fox'));
+    await tester.longPress(find.text('Fox'));
     await tester.pumpAndSettle();
     expect(find.text('Away'), findsOneWidget);
     expect(store.docs['profile/camp'], {
       'away': ['fox'],
     });
-    // One that hasn't arrived can't be called.
-    await tester.tap(find.text('Owl'));
+    // One that hasn't arrived can't be called, and only tells about itself.
+    await tester.longPress(find.text('Owl'));
     await tester.pumpAndSettle();
     // The rabbit is still there.
     expect(find.text('1 of 3 at camp'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Fox'));
+    await tester.longPress(find.text('Fox'));
     await tester.pumpAndSettle();
     expect(find.text('At camp'), findsNWidgets(2));
     expect(store.docs['profile/camp'], {'away': <String>[]});
+  });
+
+  testWidgets('tapping a visitor opens a window about it', (tester) async {
+    final store = await open(tester, {
+      for (var ago = 0; ago < 4; ago++)
+        'routineDays/${dateKey(addDays(today, -ago))}': {
+          'done': {for (var i = 0; i < 5; i++) 'q$i': true},
+        },
+    });
+    await tester.tap(find.text('Camp'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Squirrel'), 100);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cat'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('takes a nap'), findsOneWidget);
+    await tester.tap(find.text('Send away'));
+    await tester.pumpAndSettle();
+    expect(store.docs['profile/camp'], {
+      'away': ['cat'],
+    });
+    await tester.tap(find.text('Bring to camp'));
+    await tester.pumpAndSettle();
+    expect(store.docs['profile/camp'], {'away': <String>[]});
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Squirrel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You have done 20 so far'), findsOneWidget);
+    expect(find.text('Bring to camp'), findsNothing);
   });
 
   testWidgets('a session started from a quest counts and earns XP', (

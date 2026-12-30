@@ -12,6 +12,11 @@ class Rabbit extends Visitor {
   String get name => 'rabbit';
 
   @override
+  String get about =>
+      'Nibbles on the grass and listens for every sound. '
+      'When you tap it, it hops away for a while.';
+
+  @override
   List<Spot> get spots => const [Spot.meadow, Spot.fireside, Spot.trees];
 
   @override

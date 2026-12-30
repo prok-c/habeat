@@ -98,6 +98,9 @@ class Progress {
 
   static int xpAtLevel(int level) => level * (level - 1) * 50;
 
+  /// How much of [feat] there is so far.
+  int amountOf(Feat feat) => feats[feat]?.length ?? 0;
+
   /// The animals that have come, the latest one last.
   List<String> get arrivedVisitors {
     final arrivals = [

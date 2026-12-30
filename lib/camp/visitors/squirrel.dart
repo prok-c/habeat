@@ -13,6 +13,11 @@ class Squirrel extends Visitor {
   String get name => 'squirrel';
 
   @override
+  String get about =>
+      'Sits up high with an acorn. '
+      'When you tap it, it drops the acorn.';
+
+  @override
   List<Spot> get spots => const [
     Spot.leftTreetop,
     Spot.rightTreetop,

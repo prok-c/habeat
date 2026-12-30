@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sound/sound_effects.dart';
+import 'camp_look.dart';
 import 'camp_time.dart';
 import 'scene/campfire.dart';
+import 'scene/scene_background.dart';
 import 'scene/scene_layer.dart';
 import 'scene/sky.dart';
 import 'visitors/visitor.dart';
@@ -24,7 +26,10 @@ class CampScene extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final time = ref.watch(campTimeProvider);
-    final visitors = placeVisitors(ref.watch(atCampProvider));
+    final visitors = placeVisitors(
+      ref.watch(atCampProvider),
+      roof: ref.watch(campLookProvider).home.roof,
+    );
     return ColoredBox(
       color: time.sky,
       child: SafeArea(
@@ -119,13 +124,7 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          Image(
-            image: AssetImage('assets/sprites/scene_${widget.time.name}.png'),
-            gaplessPlayback: true,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.none,
-            excludeFromSemantics: true,
-          ),
+          SceneBackground(widget.time),
           RepaintBoundary(
             child: CustomPaint(painter: _ScenePainter(widget, _tick, _taps)),
           ),
@@ -139,11 +138,8 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
             ),
           ),
           for (final placed in widget.visitors)
-            Positioned(
-              left: (placed.spot.x - 1) * pixel,
-              top: (placed.spot.y - 1) * pixel,
-              width: 18 * pixel,
-              height: 18 * pixel,
+            Positioned.fromRect(
+              rect: _tapArea(placed, pixel),
               child: Semantics(
                 button: true,
                 label: placed.visitor.label,
@@ -157,6 +153,17 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
         ],
       );
     },
+  );
+}
+
+/// A visitor in its spot and one pixel around it.
+Rect _tapArea(VisitorAtSpot placed, double pixel) {
+  final art = placed.visitor.resting(0, isDark: true);
+  return Rect.fromLTWH(
+    (placed.spot.left(art) - 1) * pixel,
+    (placed.spot.top(art) - 1) * pixel,
+    (art.width + 2) * pixel,
+    (art.height + 2) * pixel,
   );
 }
 

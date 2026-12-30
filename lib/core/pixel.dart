@@ -111,11 +111,13 @@ class Panel extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -125,6 +127,7 @@ class Panel extends StatelessWidget {
     clipBehavior: Clip.hardEdge,
     child: InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(padding: padding, child: child),
     ),
   );

@@ -13,6 +13,11 @@ class Hedgehog extends Visitor {
   String get name => 'hedgehog';
 
   @override
+  String get about =>
+      'Sniffs around under the trees. '
+      'When you tap it, it curls into a ball.';
+
+  @override
   List<Spot> get spots => const [Spot.trees, Spot.fireside, Spot.meadow];
 
   @override
