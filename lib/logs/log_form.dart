@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
 
-/// Creates a log, or renames [existing].
-Future<void> showLogForm(
+/// Creates a log and gives back its year, or renames [existing].
+Future<int?> showLogForm(
   BuildContext context, {
   required int year,
   Log? existing,
@@ -43,10 +43,12 @@ class _LogFormState extends ConsumerState<_LogForm> {
     final title = _title.text.trim();
     if (widget.existing case final log?) {
       logs.renameLog(log.id, title);
+      Navigator.pop(context);
     } else {
-      logs.createLog(title: title, year: int.parse(_year.text));
+      final year = int.parse(_year.text);
+      logs.createLog(title: title, year: year);
+      Navigator.pop(context, year);
     }
-    Navigator.pop(context);
   }
 
   @override

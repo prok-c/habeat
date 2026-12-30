@@ -9,23 +9,53 @@ import '../profile/profile_button.dart';
 import 'log_form.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
+import 'year_menu.dart';
 import 'year_screen.dart';
 
-class LogsScreen extends ConsumerWidget {
+/// The logs of one year, this year's to begin with.
+class LogsScreen extends ConsumerStatefulWidget {
   const LogsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final logs = ref.watch(logsProvider).value ?? const <Log>[];
-    final year = ref.watch(todayProvider).year;
+  ConsumerState<LogsScreen> createState() => _LogsScreenState();
+}
+
+class _LogsScreenState extends ConsumerState<LogsScreen> {
+  int? _chosenYear;
+
+  Future<void> _newLog(int year) async {
+    final created = await showLogForm(context, year: year);
+    if (created != null && mounted) setState(() => _chosenYear = created);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allLogs = ref.watch(logsProvider).value ?? const <Log>[];
+    final thisYear = ref.watch(todayProvider).year;
+    final years = {thisYear, for (final log in allLogs) log.year}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    // The chosen year goes away when its last log is deleted.
+    final year = years.contains(_chosenYear) ? _chosenYear! : thisYear;
+    final logs = allLogs.where((log) => log.year == year).toList();
     // Everybody keeps one Mood log, so it can't be renamed or deleted.
-    final moods = logs.where((log) => log.isMood && log.year == year);
-    final mood = moods.length == 1 ? moods.single : null;
+    final moods = logs.where((log) => log.isMood);
+    final mood = year == thisYear && moods.length == 1 ? moods.single : null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         const TabTitle('Logs'),
         const SizedBox(height: 20),
+        if (years.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Center(
+              child: YearMenu(
+                years: years,
+                selected: year,
+                onSelected: (year) => setState(() => _chosenYear = year),
+              ),
+            ),
+          ),
         for (final log in logs)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -39,7 +69,7 @@ class LogsScreen extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  Expanded(child: Text('${log.title} | ${log.year}')),
+                  Expanded(child: Text(log.title)),
                   if (log == mood)
                     const SizedBox(height: 48)
                   else ...[
@@ -51,7 +81,7 @@ class LogsScreen extends ConsumerWidget {
                     ),
                     IconButton(
                       tooltip: 'Delete ${log.title}',
-                      onPressed: () => _confirmDelete(context, ref, log),
+                      onPressed: () => _confirmDelete(log),
                       icon: const PixelIcon('delete', color: AppColors.danger),
                     ),
                   ],
@@ -60,7 +90,7 @@ class LogsScreen extends ConsumerWidget {
             ),
           ),
         Panel(
-          onTap: () => showLogForm(context, year: year),
+          onTap: () => _newLog(year),
           child: Semantics(
             label: 'New log',
             child: const Center(child: PixelIcon('add')),
@@ -71,14 +101,10 @@ class LogsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    Log log,
-  ) async {
+  Future<void> _confirmDelete(Log log) async {
     final logs = ref.read(logRepositoryProvider);
     final days = await ref.read(daysProvider(log.id).future);
-    if (!context.mounted) return;
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

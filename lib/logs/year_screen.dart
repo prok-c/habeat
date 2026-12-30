@@ -11,7 +11,7 @@ import 'log_form.dart';
 import 'log_models.dart';
 import 'log_repository.dart';
 
-/// One log's year. Swiping moves between logs.
+/// One log's year. Swiping moves between the logs of that year.
 class YearScreen extends ConsumerStatefulWidget {
   const YearScreen({super.key, required this.initialLogId});
 
@@ -22,10 +22,19 @@ class YearScreen extends ConsumerStatefulWidget {
 }
 
 class _YearScreenState extends ConsumerState<YearScreen> {
-  late var _page = (ref.read(logsProvider).value ?? const <Log>[])
+  late final int? _year = (ref.read(logsProvider).value ?? const <Log>[])
+      .where((log) => log.id == widget.initialLogId)
+      .firstOrNull
+      ?.year;
+  late var _page = _logsOfYear(ref.read(logsProvider).value)
       .indexWhere((log) => log.id == widget.initialLogId)
       .clamp(0, 1 << 30);
   late final _pages = PageController(initialPage: _page);
+
+  List<Log> _logsOfYear(List<Log>? logs) => [
+    for (final log in logs ?? const <Log>[])
+      if (log.year == _year) log,
+  ];
 
   @override
   void dispose() {
@@ -35,7 +44,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final logs = ref.watch(logsProvider).value ?? const <Log>[];
+    final logs = _logsOfYear(ref.watch(logsProvider).value);
     if (logs.isEmpty) return const Scaffold();
     final page = _page.clamp(0, logs.length - 1);
     final log = logs[page];
