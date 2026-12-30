@@ -3,7 +3,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart';
 
-/// Tells the person when time is up, even with the app closed.
+import '../core/phone.dart';
+import 'focus_models.dart';
+
+/// Shows the timer outside the app, and tells the person when time is up, even
+/// with the app closed.
 abstract interface class FocusAlerts {
   /// Asks to send notifications if needed. False when that isn't allowed.
   Future<bool> allow();
@@ -15,8 +19,14 @@ abstract interface class FocusAlerts {
   /// Opens the phone's setting for that, and waits until the person is back.
   Future<void> askToBeOnTime();
 
-  /// Replaces every alert that is still to come.
-  Future<void> schedule(List<FocusAlert> alerts);
+  /// Replaces what is shown and still to ring by [run], which is for [quest].
+  Future<void> follow(FocusRun? run, {String? quest});
+
+  /// The buttons used on the notifications since the last call.
+  Future<List<FocusTap>> takeTaps();
+
+  /// Fires when there are new ones while the app is open.
+  Stream<void> get tapped;
 }
 
 /// The two alerts, each with a sound of its own.
@@ -44,9 +54,32 @@ class FocusAlert {
   final DateTime at;
   final String title;
   final String body;
+
+  /// The alerts of [run] that are still to come.
+  static List<FocusAlert> of(FocusRun? run, DateTime now) => [
+    if (run != null && run.pausedAt == null) ...[
+      FocusAlert(
+        FocusAlertKind.focusDone,
+        run.focusEndsAt,
+        'Focus done',
+        'Take a ${run.lengths.rest}-minute break.',
+      ),
+      FocusAlert(
+        FocusAlertKind.breakOver,
+        run.restEndsAt,
+        'Break over',
+        'Ready for the next session?',
+      ),
+    ],
+  ].where((alert) => alert.at.isAfter(now)).toList();
 }
 
+/// On Android the [Phone] draws the notifications, and this only asks for the
+/// permissions. Elsewhere there are two plain alerts.
 class NotificationAlerts implements FocusAlerts {
+  NotificationAlerts(this._phone);
+
+  final Phone? _phone;
   final _plugin = FlutterLocalNotificationsPlugin();
   late final Future<void> _ready = _start();
 
@@ -61,8 +94,13 @@ class NotificationAlerts implements FocusAlerts {
         ),
       ),
     );
+    if (_phone == null) return;
     // From before the alerts had their own sounds.
     await _android?.deleteNotificationChannel(channelId: 'focus');
+    // From before the phone rang by itself: an update may come mid-session.
+    for (final id in _ids) {
+      await _plugin.cancel(id: id);
+    }
   }
 
   /// The most alerts one timer has: focus over, and break over.
@@ -115,13 +153,29 @@ class NotificationAlerts implements FocusAlerts {
 
   Future<void> _last = Future.value();
 
-  /// One at a time, so an older timer's alerts can't replace a newer one's.
+  /// One at a time, so an older timer can't replace a newer one.
   @override
-  Future<void> schedule(List<FocusAlert> alerts) =>
-      _last = _last.catchError((_) {}).then((_) => _replace(alerts));
+  Future<void> follow(FocusRun? run, {String? quest}) =>
+      _last = _last.catchError((_) {}).then((_) async {
+        await _ready;
+        final phone = _phone;
+        if (phone == null) return _replace(FocusAlert.of(run, DateTime.now()));
+        await phone.call<void>(
+          'followTimer',
+          run == null ? null : {...run.toFields(), 'quest': quest},
+        );
+      });
+
+  @override
+  Future<List<FocusTap>> takeTaps() async => [
+    for (final tap in await _phone?.call<List<Object?>>('takeTaps') ?? const [])
+      FocusTap.fromFields((tap! as Map).cast()),
+  ];
+
+  @override
+  Stream<void> get tapped => _phone?.tapped ?? const Stream.empty();
 
   Future<void> _replace(List<FocusAlert> alerts) async {
-    await _ready;
     for (final (index, id) in _ids.indexed) {
       if (index >= alerts.length) {
         await _plugin.cancel(id: id);

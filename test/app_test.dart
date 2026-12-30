@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/export/export_panel.dart';
 import 'package:habeat/export/import_panel.dart';
 import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/guide/guide_seen.dart';
 import 'package:habeat/profile/about_panel.dart';
@@ -19,7 +21,18 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_cloud.dart';
 
 class _FakeAlerts implements FocusAlerts {
+  _FakeAlerts(this._now);
+
+  final DateTime Function() _now;
   List<FocusAlert> upcoming = [];
+  String? quest;
+  List<FocusTap> taps = [];
+  final _tapped = StreamController<void>.broadcast();
+
+  void tap(FocusTap tap) {
+    taps.add(tap);
+    _tapped.add(null);
+  }
 
   var onTime = true;
 
@@ -33,7 +46,20 @@ class _FakeAlerts implements FocusAlerts {
   Future<void> askToBeOnTime() async => onTime = true;
 
   @override
-  Future<void> schedule(List<FocusAlert> alerts) async => upcoming = alerts;
+  Future<void> follow(FocusRun? run, {String? quest}) async {
+    upcoming = FocusAlert.of(run, _now());
+    this.quest = quest;
+  }
+
+  @override
+  Future<List<FocusTap>> takeTaps() async {
+    final taken = taps;
+    taps = [];
+    return taken;
+  }
+
+  @override
+  Stream<void> get tapped => _tapped.stream;
 }
 
 class _CountingStore extends MemoryDocStore {
@@ -62,6 +88,7 @@ void main() {
     Map<String, Fields>? docs,
     Cloud? cloud,
     GuideSeen? guide,
+    List<FocusTap> taps = const [],
   ]) async {
     tester.view
       ..physicalSize = const Size(393, 852)
@@ -69,13 +96,13 @@ void main() {
     addTearDown(tester.view.reset);
     // A copy, because signing in empties the store.
     final store = _CountingStore({...?docs});
-    alerts = _FakeAlerts();
     openedPage = null;
     // Nine in the morning, moving on as the test pumps.
     final opened = tester.binding.clock.now();
     DateTime now() => today
         .add(const Duration(hours: 9))
         .add(tester.binding.clock.now().difference(opened));
+    alerts = _FakeAlerts(now)..taps = [...taps];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -632,6 +659,7 @@ void main() {
     await tester.ensureVisible(find.text('Start'));
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
+    expect(alerts.quest, 'Gym');
     expect(alerts.upcoming.map((alert) => alert.title), [
       'Focus done',
       'Break over',
@@ -708,6 +736,88 @@ void main() {
     expect(find.text('2/100 XP'), findsOneWidget);
     expect(store.docs.keys, isNot(contains('timer/current')));
     expect(alerts.upcoming, isEmpty);
+  });
+
+  group('buttons on the notifications', () {
+    final seven = today.add(const Duration(hours: 7));
+    final nine = today.add(const Duration(hours: 9));
+    FocusRun run(DateTime start) =>
+        FocusRun(startedAt: start, lengths: const FocusLengths());
+    FocusTap tap(String action, DateTime at, FocusRun run) =>
+        FocusTap(action: action, at: at, run: run);
+
+    testWidgets('work while the app is open', (tester) async {
+      final store = await open(tester);
+      await tester.tap(find.text('Pomodoro'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+      FocusRun current() => FocusRun.fromFields(store.docs['timer/current']!);
+      final startedAt = current().startedAt;
+
+      await tester.pump(const Duration(minutes: 5));
+      alerts.tap(
+        tap('pause', startedAt.add(const Duration(minutes: 5)), current()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('20:00'), findsOneWidget);
+      expect(alerts.upcoming, isEmpty);
+
+      // One for a timer that is gone does nothing.
+      alerts.tap(tap('resume', nine, run(seven)));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+
+      await tester.pump(const Duration(minutes: 5));
+      alerts.tap(
+        tap('resume', startedAt.add(const Duration(minutes: 10)), current()),
+      );
+      await tester.pumpAndSettle();
+      expect(alerts.upcoming, hasLength(2));
+      await tester.pump(const Duration(minutes: 21));
+      await tester.pumpAndSettle();
+      expect(find.text('Break. You earned 2 XP'), findsOneWidget);
+    });
+
+    testWidgets('are filed when the app was closed', (tester) async {
+      final old = run(seven);
+      // A session at 7:00 with the break skipped, and one paused after 10
+      // minutes.
+      final next = run(seven.add(const Duration(minutes: 40)));
+      final store = await open(
+        tester,
+        {'timer/current': old.toFields()},
+        null,
+        null,
+        [
+          tap('skipBreak', seven.add(const Duration(minutes: 26)), old),
+          tap('start', next.startedAt, next),
+          tap('pause', next.startedAt.add(const Duration(minutes: 10)), next),
+        ],
+      );
+      final sessions = store.docs['focusDays/2027-01-04']!['sessions']! as Map;
+      expect(sessions.keys, ['${seven.millisecondsSinceEpoch}']);
+      final filed = FocusRun.fromFields(store.docs['timer/current']!);
+      expect(filed.startedAt, next.startedAt);
+      expect(filed.left(nine), const Duration(minutes: 15));
+    });
+
+    testWidgets("can't undo a timer started since", (tester) async {
+      final running = run(nine.subtract(const Duration(minutes: 5)));
+      final store = await open(
+        tester,
+        {'timer/current': running.toFields()},
+        null,
+        null,
+        [tap('start', nine, run(nine))],
+      );
+      expect(
+        FocusRun.fromFields(store.docs['timer/current']!).startedAt,
+        running.startedAt,
+      );
+      expect(alerts.upcoming, hasLength(2));
+    });
   });
 
   testWidgets('Routine and Logs end with a way to the analytics', (

@@ -26,6 +26,7 @@ flutter run --flavor uat
 | `lib/guide` | The guide that opens the first time |
 | `lib/export` | Turning the records into files to share, and reading them back |
 | `lib/core` | Dates, theme and the pixel-art widgets |
+| `android/app/src/main/kotlin` | What Android shows while the app is closed. `timer` is the pomodoro notification, `draw` the pictures in it. `PhoneBridge.kt` talks to `lib/core/phone.dart` |
 | `firebase` | The database rules and their tests |
 | `assets` | Sprites, sounds, music, and the Jersey 10 font with its license |
 | `test_data` | Made-up people to try the app as |
@@ -66,6 +67,21 @@ rules, or an import leaves it out. A test compares the two.
 Publish it in the Firebase console after changing it. To test it, with Node and
 Java 25, run `npm ci` and `npm test` in `firebase`.
 
+## Timer notification
+
+The burning log is written in Kotlin, because it has to burn down, ring and answer its
+buttons while the app is closed. The app hands it every change of the timer
+(`lib/focus/focus_alerts.dart`), and it keeps a copy. An alarm each minute draws it
+again. A button works at once and waits in `TimerStore.kt` until the app files it in
+the records, so the rules in `FocusTimer.kt` have to match those in `focus_models.dart`.
+
+Android shows no custom fonts in notifications, so the text is drawn into a picture. If
+someone hasn't allowed exact alarms, Android's own countdown takes the place of the
+minutes.
+
+Its tests are in `android/app/src/test`. Run them with
+`./gradlew :app:testUatDebugUnitTest` in `android`, after a first Flutter build.
+
 ## Test people
 
 `test_data` has people at different stages, such as a streak of 7 or 400 days. Get a file
@@ -91,14 +107,14 @@ To add an effect, write it there and name it in `lib/sound/sound_effects.dart`.
 Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or one of
 three brown noises. They play while the app is open. During a focus session they also
 play with the screen off, for which Android requires a foreground service of the type
-media playback and its notification (`playing_notice.dart`). Breaks are quiet. `just_audio` plays them,
+media playback (`TimerService.kt`), which shares the timer's notification. Breaks are quiet. `just_audio` plays them,
 because it repeats a file without a gap. Effects go through `audioplayers`, which starts
 short sounds faster. To add a background sound, write it so that its end runs into its
 start, then name it in `Track` and `Background`.
 
 Sound settings stay on the phone and aren't synced. The timer's alerts are played by
 Android, from `android/app/src/main/res/raw`. Android keeps the first sound it gets for
-an alert, so a new one needs a new channel id in `lib/focus/focus_alerts.dart`.
+an alert, so a new one needs a new channel id in `TimerNotice.kt`.
 
 ## UAT and production
 

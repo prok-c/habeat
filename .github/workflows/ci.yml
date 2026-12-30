@@ -58,6 +58,10 @@ jobs:
       # Android only installs an update whose number is higher.
       - run: flutter build apk --release --flavor "$FLAVOR" --build-number=${{ github.run_number }}
       - run: tool/check_apk.sh "$FLAVOR" "build/app/outputs/flutter-apk/app-$FLAVOR-release.apk"
+      # Here because it needs the build before it.
+      - if: matrix.flavor == 'uat'
+        run: ./gradlew :app:testUatDebugUnitTest
+        working-directory: android
       # The same app in the format the Play Store takes.
       - if: matrix.flavor == 'prod'
         run: flutter build appbundle --release --flavor prod --build-number=${{ github.run_number }}

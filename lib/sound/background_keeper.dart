@@ -54,7 +54,7 @@ final backgroundKeeperProvider = Provider<void>((ref) {
     // The notice comes first and goes last: Android silences an app that plays
     // with the screen off without one.
     if (track != null && isFocusing) {
-      notice.show(background.fullName, run.focusEndsAt);
+      notice.show(background.fullName);
       player.setBackground(track, loudness);
     } else {
       player.setBackground(track, loudness);

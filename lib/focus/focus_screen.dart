@@ -173,7 +173,7 @@ class _RunningState extends ConsumerState<_Running> {
             child: Text(run.pausedAt == null ? 'Pause' : 'Resume'),
           ),
           TextButton(
-            onPressed: () => _confirmStop(context, repository),
+            onPressed: () => confirmGiveUp(context, repository),
             child: const Text(
               'Give up',
               style: TextStyle(color: AppColors.danger),
@@ -183,30 +183,31 @@ class _RunningState extends ConsumerState<_Running> {
       ],
     );
   }
+}
 
-  Future<void> _confirmStop(
-    BuildContext context,
-    FocusRepository repository,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Give up this session?'),
-        content: const Text("It won't count or earn XP."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep going'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Give up'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) await repository.stop();
-  }
+/// Asks first, because the session is lost.
+Future<void> confirmGiveUp(
+  BuildContext context,
+  FocusRepository repository,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Give up this session?'),
+      content: const Text("It won't count or earn XP."),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Keep going'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Give up'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed ?? false) await repository.stop();
 }
 
 class _Setup extends ConsumerWidget {

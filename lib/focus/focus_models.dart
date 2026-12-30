@@ -91,6 +91,21 @@ class FocusRun {
     FocusPhase.over => Duration.zero,
   };
 
+  FocusRun pause(DateTime now) => FocusRun(
+    startedAt: startedAt,
+    lengths: lengths,
+    activityId: activityId,
+    pausedAt: now,
+    paused: paused,
+  );
+
+  FocusRun resume(DateTime now) => FocusRun(
+    startedAt: startedAt,
+    lengths: lengths,
+    activityId: activityId,
+    paused: paused + now.difference(pausedAt!),
+  );
+
   Fields toFields() => {
     'startedAt': startedAt.millisecondsSinceEpoch,
     'focus': lengths.focus,
@@ -99,6 +114,24 @@ class FocusRun {
     'pausedAt': pausedAt?.millisecondsSinceEpoch,
     'paused': paused.inMilliseconds,
   };
+}
+
+/// A button that was used on one of the timer's notifications, maybe a while ago
+/// with the app closed.
+class FocusTap {
+  const FocusTap({required this.action, required this.at, required this.run});
+
+  FocusTap.fromFields(Fields fields)
+    : action = fields['action']! as String,
+      at = _time(fields['at'])!,
+      run = FocusRun.fromFields(fields);
+
+  /// As `TimerNotice.kt` calls it.
+  final String action;
+  final DateTime at;
+
+  /// The timer the button belonged to, or the new one for `start`.
+  final FocusRun run;
 }
 
 DateTime? _time(Object? milliseconds) => milliseconds == null

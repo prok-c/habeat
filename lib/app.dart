@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'account/account.dart';
 import 'camp/camp_screen.dart';
 import 'core/app_version.dart';
+import 'core/phone.dart';
 import 'core/pixel.dart';
 import 'core/theme.dart';
 import 'data/trial.dart';
 import 'focus/focus_keeper.dart';
+import 'focus/focus_repository.dart';
 import 'focus/focus_screen.dart';
 import 'game/progress.dart';
 import 'game/progress_provider.dart';
@@ -47,16 +51,39 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   /// Opens on Routine, which shows today.
   var _tab = 1;
   String? _focusActivity;
+  StreamSubscription<void>? _opened;
 
   @override
   void initState() {
     super.initState();
+    _opened = ref.read(phoneProvider)?.opened.listen((_) => _goToPlace());
     ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(backgroundKeeperProvider, (_, _) {});
     ref.listenManual(progressProvider, (before, now) {
       if (before != null && now != null) _celebrate(before, now);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _welcome();
+      _goToPlace();
+    });
+  }
+
+  @override
+  void dispose() {
+    _opened?.cancel();
+    super.dispose();
+  }
+
+  /// Goes where a notification that was tapped leads.
+  Future<void> _goToPlace() async {
+    final place = await ref.read(phoneProvider)?.takePlace();
+    if (!mounted || place == null) return;
+    Navigator.popUntil(context, (route) => route.isFirst);
+    setState(() => _tab = 3);
+    if (place != 'giveUp') return;
+    final run = await ref.read(focusRunProvider.future);
+    if (!mounted || run == null) return;
+    await confirmGiveUp(context, ref.read(focusRepositoryProvider));
   }
 
   /// Shows the guide once, to people who are new.

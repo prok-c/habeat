@@ -9,6 +9,7 @@ import 'package:habeat/camp/camp_time.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/guide/guide_seen.dart';
 import 'package:habeat/sound/playing_notice.dart';
@@ -34,16 +35,12 @@ class _FakePlayer implements SoundPlayer {
 
 class _FakeNotice implements PlayingNotice {
   String? sound;
-  DateTime? end;
 
   @override
-  void show(String sound, DateTime end) {
-    this.sound = sound;
-    this.end = end;
-  }
+  void show(String sound) => this.sound = sound;
 
   @override
-  void hide() => sound = end = null;
+  void hide() => sound = null;
 }
 
 class _NoAlerts implements FocusAlerts {
@@ -57,7 +54,13 @@ class _NoAlerts implements FocusAlerts {
   Future<void> askToBeOnTime() async {}
 
   @override
-  Future<void> schedule(List<FocusAlert> alerts) async {}
+  Future<void> follow(FocusRun? run, {String? quest}) async {}
+
+  @override
+  Future<List<FocusTap>> takeTaps() async => [];
+
+  @override
+  Stream<void> get tapped => const Stream.empty();
 }
 
 void main() {
@@ -272,7 +275,6 @@ void main() {
     await tester.tap(find.text('Start'));
     await pass(const Duration(seconds: 1));
     expect(notice.sound, 'Campfire');
-    expect(notice.end!.difference(now).inMinutes, 24);
 
     // It can be changed without leaving the timer.
     await tester.tap(find.text('Brown'));

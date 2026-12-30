@@ -46,6 +46,9 @@ android {
         }
     }
 
+    // The tests draw real notifications, so they need the pictures.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     // Set by CI. The key has a fixed password, because the file itself is the
     // secret and never leaves the repository's secret store.
     val signingKey = System.getenv("HABEAT_SIGNING_KEY")
@@ -82,4 +85,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
