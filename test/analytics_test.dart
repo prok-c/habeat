@@ -7,13 +7,13 @@ import 'package:habeat/analytics/analytics.dart';
 import 'package:habeat/analytics/analytics_screen.dart';
 import 'package:habeat/analytics/chart_card.dart';
 import 'package:habeat/analytics/charts.dart';
-import 'package:habeat/analytics/recap_screen.dart';
 import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/theme.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/logs/log_models.dart';
 import 'package:habeat/routine/routine_models.dart';
+import 'package:habeat/share/share_picture.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'analytics_records.dart';
