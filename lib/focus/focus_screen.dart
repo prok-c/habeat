@@ -12,6 +12,7 @@ import '../profile/profile_button.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../sound/sound_effects.dart';
+import '../sound/sound_panel.dart';
 import 'focus_alerts.dart';
 import 'focus_keeper.dart';
 import 'focus_models.dart';
@@ -65,6 +66,8 @@ class FocusScreen extends ConsumerWidget {
                 : null,
             onActivityChanged: onActivityChanged,
           ),
+        const SectionTitle('Background'),
+        const BackgroundPicker(),
         const SectionTitle('Sessions'),
         _Totals('Today', [
           for (final session in sessions)

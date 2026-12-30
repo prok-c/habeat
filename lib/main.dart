@@ -13,6 +13,7 @@ import 'app.dart';
 import 'data/file_doc_store.dart';
 import 'focus/focus_alerts.dart';
 import 'guide/guide_seen.dart';
+import 'sound/playing_notice.dart';
 import 'sound/sound_player.dart';
 import 'sound/sound_settings.dart';
 
@@ -38,6 +39,7 @@ Future<void> main() async {
         guideSeenProvider.overrideWithValue(guide),
         soundFileProvider.overrideWithValue(sound),
         soundPlayerProvider.overrideWithValue(PhoneSoundPlayer()),
+        playingNoticeProvider.overrideWithValue(AndroidPlayingNotice()),
       ],
       child: const HabeatApp(),
     ),

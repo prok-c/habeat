@@ -1,25 +1,39 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:audio_session/audio_session.dart'
+    show AudioSession, AudioSessionConfiguration;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart' as gapless;
 
 import 'sound_effects.dart';
 
-/// The songs, both from `tool/sounds/make_sounds.py`.
-enum Song {
-  morning,
-  night;
+/// What can play in the background, all from `tool/sounds/make_sounds.py`.
+enum Track {
+  morning('morning'),
+  night('night'),
+  campfire('campfire'),
+  darkBrown('dark_brown'),
+  brown('brown'),
+  lightBrown('light_brown');
+
+  const Track(this._file);
+
+  final String _file;
 
   /// Inside `assets`.
-  String get path => 'music/$name.m4a';
+  String get path => 'music/$_file.m4a';
 }
 
 /// Makes the actual noise. Loudness goes from 0 to 1.
 abstract interface class SoundPlayer {
   void play(SoundEffect effect, double loudness);
 
-  /// Plays [song] over and over, or only changes its loudness if it is already
-  /// playing. Null stops the music.
-  void setMusic(Song? song, double loudness);
+  /// Plays [track] over and over, or only changes its loudness if it is already
+  /// playing. Null stops it.
+  void setBackground(Track? track, double loudness);
 }
 
 class SilentPlayer implements SoundPlayer {
@@ -29,7 +43,7 @@ class SilentPlayer implements SoundPlayer {
   void play(SoundEffect effect, double loudness) {}
 
   @override
-  void setMusic(Song? song, double loudness) {}
+  void setBackground(Track? track, double loudness) {}
 }
 
 /// Sound is an extra, so when it fails the app carries on without it.
@@ -42,11 +56,6 @@ class PhoneSoundPlayer implements SoundPlayer {
       usageType: AndroidUsageType.assistanceSonification,
       audioFocus: AndroidAudioFocus.none,
     ),
-    iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
-  );
-
-  /// Music takes turns with other apps, and stops for a call.
-  static final _musicContext = AudioContext(
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
@@ -76,40 +85,58 @@ class PhoneSoundPlayer implements SoundPlayer {
     }
   }
 
-  AudioPlayer? _music;
-  Song? _song;
+  gapless.AudioPlayer? _background;
+  Track? _track;
   Future<void> _last = Future.value();
 
   /// One at a time, so that quick changes end up in the right order.
   @override
-  Future<void> setMusic(Song? song, double loudness) =>
+  Future<void> setBackground(Track? track, double loudness) =>
       _last = _last.then((_) async {
         try {
-          await _setMusic(song, loudness);
+          await _setBackground(track, loudness);
         } on Exception catch (error) {
-          _song = null;
-          debugPrint('Music failed to play: $error');
+          _track = null;
+          debugPrint('The background sound failed to play: $error');
         }
       });
 
-  Future<void> _setMusic(Song? song, double loudness) async {
-    if (song == null) {
-      await _music?.pause();
+  Future<void> _setBackground(Track? track, double loudness) async {
+    if (track == null) {
+      await _background?.pause();
       return;
     }
-    var player = _music;
-    if (player == null) {
-      player = _music = AudioPlayer();
-      await player.setAudioContext(_musicContext);
-      await player.setReleaseMode(ReleaseMode.loop);
-    }
+    final player = _background ??= await _makeBackground();
     await player.setVolume(loudness);
-    if (song != _song) {
-      await player.stop();
-      await player.setSource(AssetSource(song.path));
-      _song = song;
+    if (track != _track) {
+      await player.pause();
+      await player.setAsset('assets/${track.path}');
+      _track = track;
     }
-    await player.resume();
+    // This only finishes when the sound stops, so there is nothing to wait for.
+    unawaited(
+      player.play().catchError(
+        (Object error) => debugPrint('Playing stopped: $error'),
+      ),
+    );
+  }
+
+  /// Unlike the player for effects, this one starts over without a gap, which
+  /// would stand out in a steady sound.
+  static Future<gapless.AudioPlayer> _makeBackground() async {
+    // Takes turns with other apps, and stops for a call.
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+    try {
+      // It keeps copies by name, which would outlive a sound that an update
+      // changed.
+      await gapless.AudioPlayer.clearAssetCache();
+    } on FileSystemException {
+      // There are none yet.
+    }
+    final player = gapless.AudioPlayer();
+    await player.setLoopMode(gapless.LoopMode.one);
+    return player;
   }
 }
 

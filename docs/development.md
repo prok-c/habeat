@@ -22,7 +22,7 @@ flutter run --flavor uat
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
 | `lib/account` | Signing in, and the Firebase project's public identifiers |
-| `lib/sound` | Sound effects, music and their volumes |
+| `lib/sound` | Sound effects, background sounds and their volumes |
 | `lib/guide` | The guide that opens the first time |
 | `lib/export` | Turning the records into files to share, and reading them back |
 | `lib/core` | Dates, theme and the pixel-art widgets |
@@ -76,11 +76,20 @@ For another stage, add a line to `testPeople` in `tool/make_test_people.dart` an
 
 ## Sounds
 
-`tool/sounds/make_sounds.py` works out every sound, song and timer alert from plain
-waves and noise. Nothing is sampled or copied, so they fall under this repository's own
-license. After changing it, run it again and commit the files it writes.
+`tool/sounds/make_sounds.py` makes every sound, song and timer alert. All but the
+campfire is worked out from plain waves and noise, so it falls under this repository's
+own license. The campfire is a CC0 recording: its source and license are in
+`tool/sounds/recordings/README.md`. After changing it, run it again and commit the files it writes.
 
 To add an effect, write it there and name it in `lib/sound/sound_effects.dart`.
+
+Background sounds (`lib/sound/background_keeper.dart`) are music, a campfire or one of
+three brown noises. They play while the app is open. During a focus session they also
+play with the screen off, for which Android requires a foreground service of the type
+media playback and its notification (`playing_notice.dart`). Breaks are quiet. `just_audio` plays them,
+because it repeats a file without a gap. Effects go through `audioplayers`, which starts
+short sounds faster. To add a background sound, write it so that its end runs into its
+start, then name it in `Track` and `Background`.
 
 Sound settings stay on the phone and aren't synced. The timer's alerts are played by
 Android, from `android/app/src/main/res/raw`. Android keeps the first sound it gets for

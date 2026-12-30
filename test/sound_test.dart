@@ -9,6 +9,9 @@ import 'package:habeat/camp/camp_time.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_repository.dart';
+import 'package:habeat/guide/guide_seen.dart';
+import 'package:habeat/sound/playing_notice.dart';
 import 'package:habeat/sound/sound_effects.dart';
 import 'package:habeat/sound/sound_player.dart';
 import 'package:habeat/sound/sound_settings.dart';
@@ -16,17 +19,31 @@ import 'package:material_ui/material_ui.dart';
 
 class _FakePlayer implements SoundPlayer {
   final played = <SoundEffect>[];
-  Song? song;
-  double musicLoudness = 0;
+  Track? track;
+  double loudness = 0;
 
   @override
   void play(SoundEffect effect, double loudness) => played.add(effect);
 
   @override
-  void setMusic(Song? song, double loudness) {
-    this.song = song;
-    musicLoudness = loudness;
+  void setBackground(Track? track, double loudness) {
+    this.track = track;
+    this.loudness = loudness;
   }
+}
+
+class _FakeNotice implements PlayingNotice {
+  String? sound;
+  DateTime? end;
+
+  @override
+  void show(String sound, DateTime end) {
+    this.sound = sound;
+    this.end = end;
+  }
+
+  @override
+  void hide() => sound = end = null;
 }
 
 class _NoAlerts implements FocusAlerts {
@@ -47,7 +64,7 @@ void main() {
   test('every sound the code names is in the app', () async {
     for (final path in [
       for (final effect in SoundEffect.values) effect.path,
-      for (final song in Song.values) song.path,
+      for (final track in Track.values) track.path,
     ]) {
       expect(
         (await rootBundle.load('assets/$path')).lengthInBytes,
@@ -72,16 +89,18 @@ void main() {
       final file = File('${folder.path}/sound.json');
       final sound = await SoundFile.open(file);
       expect(sound.settings.effects.isOn, isTrue);
-      expect(sound.settings.music.isOn, isFalse);
+      expect(sound.settings.background, Background.off);
       await sound.save(
         const SoundSettings(
           effects: SoundLevel(isOn: false, volume: 3),
-          music: SoundLevel(isOn: true, volume: 9),
+          background: Background.brown,
+          backgroundVolume: 9,
         ),
       );
       final again = (await SoundFile.open(file)).settings;
       expect((again.effects.isOn, again.effects.volume), (false, 3));
-      expect((again.music.isOn, again.music.volume), (true, 9));
+      expect(again.background, Background.brown);
+      expect(again.backgroundVolume, 9);
     });
 
     test('start over when the file is damaged', () async {
@@ -89,13 +108,50 @@ void main() {
       for (final text in ['{', '[]', '{"music": {"on": 1, "volume": "x"}}']) {
         file.writeAsStringSync(text);
         final settings = (await SoundFile.open(file)).settings;
-        expect(settings.music.isOn, isFalse, reason: text);
+        expect(settings.background, Background.off, reason: text);
         expect(settings.effects.isOn, isTrue, reason: text);
       }
       file.writeAsStringSync('{"music": {"on": true, "volume": 99}}');
-      expect((await SoundFile.open(file)).settings.music.loudness, 1);
+      expect((await SoundFile.open(file)).settings.backgroundLoudness, 1);
+    });
+
+    test('keep the music of people who had it on before', () async {
+      final file = File('${folder.path}/sound.json');
+      Future<SoundSettings> read(String text) async {
+        file.writeAsStringSync(text);
+        return (await SoundFile.open(file)).settings;
+      }
+
+      final on = await read('{"music": {"on": true, "volume": 4}}');
+      expect((on.background, on.backgroundVolume), (Background.music, 4));
+      final off = await read('{"music": {"on": false, "volume": 4}}');
+      expect((off.background, off.backgroundVolume), (Background.off, 4));
+      // A sound that only a newer version has.
+      final newer = await read('{"background": "rain"}');
+      expect(newer.background, Background.off);
     });
   });
+
+  /// Goes to another app, or turns the screen off.
+  void leave(WidgetTester tester) {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  void comeBack(WidgetTester tester) {
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
 
   testWidgets('sounds and music follow what the person does and sets', (
     tester,
@@ -129,7 +185,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(player.played, isEmpty);
-    expect(player.song, isNull);
+    expect(player.track, isNull);
 
     await tester.ensureVisible(find.text('Gym'));
     await tester.tap(find.text('Gym'));
@@ -148,34 +204,22 @@ void main() {
     await tester.tap(find.byTooltip('Profile and settings'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
-    await tester.tap(find.byType(Switch).last);
+    await tester.tap(find.text('Music'));
     await tester.pumpAndSettle();
-    expect(player.song, Song.night);
-    final before = player.musicLoudness;
+    expect(player.track, Track.night);
+    final before = player.loudness;
     await tester.drag(find.byType(Slider).last, const Offset(200, 0));
     await tester.pumpAndSettle();
-    expect(player.musicLoudness, greaterThan(before));
+    expect(player.loudness, greaterThan(before));
 
     // Leaving the app stops the music, and coming back starts it again.
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
-    expect(player.song, isNull);
-    for (final state in [
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
+    leave(tester);
+    expect(player.track, isNull);
+    comeBack(tester);
     await tester.pumpAndSettle();
-    expect(player.song, Song.night);
+    expect(player.track, Track.night);
 
-    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     player.played.clear();
     await tester.pageBack();
@@ -183,5 +227,101 @@ void main() {
     await tester.tap(find.text('Routine'));
     await tester.pumpAndSettle();
     expect(player.played, isEmpty);
+  });
+
+  testWidgets('a background sound lasts through focus and rests in the break', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(393, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final player = _FakePlayer();
+    final notice = _FakeNotice();
+    var now = DateTime(2027, 1, 4, 9);
+    Future<void> pass(Duration time) async {
+      now = now.add(time);
+      await tester.pump(time);
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(MemoryDocStore({})),
+          cloudProvider.overrideWithValue(null),
+          guideSeenProvider.overrideWithValue(GuideSeen.already()),
+          todayProvider.overrideWithValue(DateTime(2027, 1, 4)),
+          campTimeProvider.overrideWithValue(CampTime.day),
+          focusAlertsProvider.overrideWithValue(_NoAlerts()),
+          soundPlayerProvider.overrideWithValue(player),
+          playingNoticeProvider.overrideWithValue(notice),
+          nowProvider.overrideWithValue(() => now),
+        ],
+        child: const HabeatApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pomodoro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Campfire'));
+    await tester.pumpAndSettle();
+    expect(player.track, Track.campfire);
+    expect(notice.sound, isNull);
+
+    await tester.tap(find.text('Start'));
+    await pass(const Duration(seconds: 1));
+    expect(notice.sound, 'Campfire');
+    expect(notice.end!.difference(now).inMinutes, 24);
+
+    // It can be changed without leaving the timer.
+    await tester.tap(find.text('Brown'));
+    await pass(const Duration(seconds: 1));
+    expect(player.track, Track.brown);
+    expect(notice.sound, 'Brown noise');
+
+    // The screen goes off.
+    leave(tester);
+    await pass(const Duration(minutes: 10));
+    expect(player.track, Track.brown);
+    expect(notice.sound, 'Brown noise');
+
+    // The break starts by itself, without a frame being drawn, and is quiet
+    // with the app open too.
+    now = now.add(const Duration(minutes: 15));
+    await tester.binding.delayed(const Duration(minutes: 15));
+    expect(player.track, isNull);
+    expect(notice.sound, isNull);
+    comeBack(tester);
+    await pass(const Duration(seconds: 1));
+    expect(player.track, isNull);
+
+    // Once it is over, the sound is back for as long as the app is open.
+    await pass(const Duration(minutes: 5));
+    expect(player.track, Track.brown);
+    expect(notice.sound, isNull);
+
+    // A paused session doesn't hold the phone awake.
+    await tester.tap(find.text('Start'));
+    await pass(const Duration(seconds: 1));
+    expect(notice.sound, 'Brown noise');
+    await tester.tap(find.text('Pause'));
+    await pass(const Duration(seconds: 1));
+    expect(notice.sound, isNull);
+    leave(tester);
+    await pass(const Duration(seconds: 1));
+    expect(player.track, isNull);
+    comeBack(tester);
+    await tester.tap(find.text('Give up'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Give up').last);
+    await tester.pumpAndSettle();
+  });
+
+  test('Android is told that sound can play with the screen off', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    expect(manifest, contains('FOREGROUND_SERVICE_MEDIA_PLAYBACK'));
+    expect(manifest, contains('foregroundServiceType="mediaPlayback"'));
   });
 }

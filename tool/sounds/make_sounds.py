@@ -1,7 +1,7 @@
-"""Makes every sound and song in Habeat from scratch.
+"""Makes every sound and song in Habeat.
 
-All of it is worked out here from plain waves and noise. Nothing is sampled or
-copied, so there is no one else's license to follow.
+All but the campfire is worked out here from plain waves and noise. The campfire
+is a recording that is free for any use: see recordings/README.md.
 
 Needs Python with numpy and scipy, and ffmpeg. From the top folder, run:
 
@@ -19,6 +19,7 @@ from scipy.signal import butter, sosfilt
 ROOT = Path(__file__).resolve().parents[2]
 EFFECTS = ROOT / "assets/sounds"
 MUSIC = ROOT / "assets/music"
+RECORDINGS = Path(__file__).resolve().parent / "recordings"
 ALERTS = ROOT / "android/app/src/main/res/raw"
 RATE = 44100
 
@@ -398,6 +399,83 @@ def night():
     return song.mix()
 
 
+# --- Background sounds ------------------------------------------------------
+#
+# These play for hours, so the end has to run straight into the start. Noise made
+# from its spectrum goes round without a seam, and what is placed near the end
+# carries on at the beginning.
+
+
+def whole(length):
+    """The nearest length that fills whole AAC blocks, so none is added."""
+    return (round(length * RATE / 1024) * 1024 + 0.5) / RATE
+
+
+def turned(sides):
+    """Moves the start to a calm spot, where the joint can't click."""
+    height = np.sum(np.abs(sides), axis=0)
+    around_it = np.fft.rfft(height) * np.conj(np.fft.rfft(np.ones(64), len(height)))
+    calm = np.fft.irfft(around_it, len(height))
+    return np.roll(sides, -int(np.argmin(calm)) - 32, axis=1)
+
+
+def around(length, shape):
+    """Noise that repeats without a seam. [shape] says how loud each pitch is."""
+    size = len(seconds(length))
+    spectrum = np.fft.rfft(random.standard_normal(size))
+    out = np.fft.irfft(spectrum * shape(np.fft.rfftfreq(size, 1 / RATE)), size)
+    return out / np.std(out)
+
+
+def between(start, end, steep=2):
+    """A spectrum that is loud from [start] to [end] hertz and fades outside."""
+    return lambda f: 1 / np.sqrt(
+        (1 + (start / np.maximum(f, 1e-3)) ** (2 * steep)) * (1 + (f / end) ** (2 * steep))
+    )
+
+
+def brown_noise(fall):
+    """A steady rush. The smaller [fall] is, the brighter it sounds.
+
+    With 1, each octave is 6 dB quieter than the one below: true brown noise,
+    which is muffled on a phone's speaker.
+    """
+
+    def shape(f):
+        # Below 40 Hz there is nothing to hear, only work for the speaker.
+        return between(40, 12000, 1)(f) / np.maximum(f, 1) ** fall
+
+    # Mostly the same on both sides, or it feels hollow in headphones.
+    length = whole(60)
+    middle = around(length, shape)
+    return turned(np.stack([middle + 0.5 * around(length, shape) for _ in range(2)]))
+
+
+def dark_brown():
+    return brown_noise(0.8)
+
+
+def brown():
+    return brown_noise(0.65)
+
+
+def light_brown():
+    return brown_noise(0.5)
+
+
+def campfire():
+    """A real fire, recorded close up."""
+    sides = recording("campfire.mp3")
+    # The end fades into the start, which hides the joint.
+    fade = RATE
+    size = (sides.shape[1] - fade) // 1024 * 1024
+    out = sides[:, :size].copy()
+    rise = np.linspace(0, np.pi / 2, fade)
+    out[:, :fade] = out[:, :fade] * np.sin(rise) + sides[:, size : size + fade] * np.cos(rise)
+    # Rounds off the loudest snaps, so that nobody jumps and the rest is not faint.
+    return turned(np.tanh(out * 6))
+
+
 # --- Files -----------------------------------------------------------------
 
 
@@ -407,6 +485,16 @@ def ffmpeg(source, target, *options):
          "-fflags", "+bitexact", "-flags:a", "+bitexact", *options, target],
         check=True,
     )  # fmt: skip
+
+
+def recording(name):
+    """Both sides of a file in the recordings folder."""
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", RECORDINGS / name,
+         "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
+        check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    return np.frombuffer(raw, "<f4").reshape(-1, 2).T.astype(float)
 
 
 def write(sound, target, peak, *options):
@@ -435,5 +523,9 @@ if __name__ == "__main__":
         write(effect(), EFFECTS / f"{effect.__name__}.wav", peak, "-ar", "22050")
     for alert in (focus_done, break_over):
         write(alert(), ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
-    for song, peak in ((morning, 0.8), (night, 0.6)):
+    # The three noises differ in peak, so that they are equally loud.
+    for song, peak in (
+        (morning, 0.8), (night, 0.6), (campfire, 0.7),
+        (dark_brown, 0.48), (brown, 0.39), (light_brown, 0.34),
+    ):  # fmt: skip
         write(song(), MUSIC / f"{song.__name__}.m4a", peak, "-c:a", "aac", "-b:a", "96k")
