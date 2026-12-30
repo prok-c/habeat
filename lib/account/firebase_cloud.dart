@@ -46,10 +46,18 @@ class FirebaseCloud implements Cloud {
   }
 
   Future<AuthCredential> _askGoogle() async {
+    final google = await _google;
     try {
-      final google = await (await _google).authenticate();
+      // A sign-in left over from before can make Google refuse the next one
+      // with "Account reauth failed".
+      await google.signOut();
+    } on Exception catch (error) {
+      debugPrint('Clearing the last Google sign-in failed: $error');
+    }
+    try {
+      final person = await google.authenticate();
       return GoogleAuthProvider.credential(
-        idToken: google.authentication.idToken,
+        idToken: person.authentication.idToken,
       );
     } on GoogleSignInException catch (error) {
       // "Canceled" often means a wrong setup, so it must not pass in silence.
