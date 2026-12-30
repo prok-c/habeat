@@ -9,6 +9,7 @@ import 'package:habeat/camp/camp_time.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/data/json_file.dart';
 import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/guide/guide_seen.dart';
@@ -88,19 +89,22 @@ void main() {
     setUp(() => folder = Directory.systemTemp.createTempSync('sound'));
     tearDown(() => folder.deleteSync(recursive: true));
 
+    Future<SoundSettings> read(File file) async =>
+        SoundSettings.fromJson((await JsonFile.open(file)).content);
+
     test('are still there when the app is reopened', () async {
       final file = File('${folder.path}/sound.json');
-      final sound = await SoundFile.open(file);
-      expect(sound.settings.effects.isOn, isTrue);
-      expect(sound.settings.background, Background.off);
-      await sound.save(
+      final usual = await read(file);
+      expect(usual.effects.isOn, isTrue);
+      expect(usual.background, Background.off);
+      await (await JsonFile.open(file)).save(
         const SoundSettings(
           effects: SoundLevel(isOn: false, volume: 3),
           background: Background.brown,
           backgroundVolume: 9,
         ),
       );
-      final again = (await SoundFile.open(file)).settings;
+      final again = await read(file);
       expect((again.effects.isOn, again.effects.volume), (false, 3));
       expect(again.background, Background.brown);
       expect(again.backgroundVolume, 9);
@@ -110,27 +114,27 @@ void main() {
       final file = File('${folder.path}/sound.json');
       for (final text in ['{', '[]', '{"music": {"on": 1, "volume": "x"}}']) {
         file.writeAsStringSync(text);
-        final settings = (await SoundFile.open(file)).settings;
+        final settings = await read(file);
         expect(settings.background, Background.off, reason: text);
         expect(settings.effects.isOn, isTrue, reason: text);
       }
       file.writeAsStringSync('{"music": {"on": true, "volume": 99}}');
-      expect((await SoundFile.open(file)).settings.backgroundLoudness, 1);
+      expect((await read(file)).backgroundLoudness, 1);
     });
 
     test('keep the music of people who had it on before', () async {
       final file = File('${folder.path}/sound.json');
-      Future<SoundSettings> read(String text) async {
+      Future<SoundSettings> reopen(String text) {
         file.writeAsStringSync(text);
-        return (await SoundFile.open(file)).settings;
+        return read(file);
       }
 
-      final on = await read('{"music": {"on": true, "volume": 4}}');
+      final on = await reopen('{"music": {"on": true, "volume": 4}}');
       expect((on.background, on.backgroundVolume), (Background.music, 4));
-      final off = await read('{"music": {"on": false, "volume": 4}}');
+      final off = await reopen('{"music": {"on": false, "volume": 4}}');
       expect((off.background, off.backgroundVolume), (Background.off, 4));
       // A sound that only a newer version has.
-      final newer = await read('{"background": "rain"}');
+      final newer = await reopen('{"background": "rain"}');
       expect(newer.background, Background.off);
     });
   });

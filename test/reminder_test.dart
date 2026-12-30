@@ -1,0 +1,247 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:habeat/account/account.dart';
+import 'package:habeat/app.dart';
+import 'package:habeat/camp/visitors/all_visitors.dart';
+import 'package:habeat/core/dates.dart';
+import 'package:habeat/core/today.dart';
+import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/focus/focus_alerts.dart';
+import 'package:habeat/focus/focus_repository.dart';
+import 'package:habeat/reminders/reminder_phone.dart';
+import 'package:habeat/reminders/reminder_plan.dart';
+import 'package:habeat/reminders/reminder_settings.dart';
+import 'package:habeat/routine/routine_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_alerts.dart';
+
+class _FakePhone implements ReminderPhone {
+  List<ReminderCard> cards = [];
+  List<QuestTap> taps = [];
+  final _tapped = StreamController<void>.broadcast();
+
+  void tick(QuestTap tap) {
+    taps.add(tap);
+    _tapped.add(null);
+  }
+
+  @override
+  Future<void> follow(List<ReminderCard> cards) async => this.cards = cards;
+
+  @override
+  Future<List<QuestTap>> takeTaps() async {
+    final taken = taps;
+    taps = [];
+    return taken;
+  }
+
+  @override
+  Stream<void> get tapped => _tapped.stream;
+}
+
+void main() {
+  // A Monday.
+  final today = DateTime(2027, 1, 4);
+  final allOn = {
+    for (final kind in ReminderKind.values)
+      kind: ReminderTime(isOn: true, minute: kind.usualMinute),
+  };
+
+  group('the plan', () {
+    List<ReminderCard> plan({
+      int hour = 7,
+      ReminderSettings? settings,
+      Set<String> done = const {},
+      bool isTodayScored = false,
+      Newcomer? newcomer,
+    }) => planReminders(
+      now: today.add(Duration(hours: hour)),
+      settings: settings ?? allOn,
+      routines: const [
+        Routine(
+          start: '2027-01-01',
+          days: {
+            1: ['gym', 'frm', 'russian'],
+            2: ['frm'],
+          },
+        ),
+      ],
+      activities: const {
+        'gym': Activity(id: 'gym', name: 'Gym'),
+        'frm': Activity(id: 'frm', name: 'FRM'),
+        'russian': Activity(id: 'russian', name: 'Russian'),
+      },
+      doneToday: done,
+      isTodayScored: isTodayScored,
+      newcomer: newcomer,
+    );
+
+    List<(String, String)> on(List<ReminderCard> cards, int daysAhead) => [
+      for (final card in cards)
+        if (card.day == addDays(today, daysAhead)) (card.title, card.line),
+    ];
+
+    test('follows the routine of each day', () {
+      final cards = plan();
+      expect(on(cards, 0), [
+        ('Good morning!', 'Three quests today'),
+        ('Three quests to go', 'Gym, FRM and Russian'),
+        ('How was today?', 'Score it out of ten'),
+      ]);
+      expect(on(cards, 1), [
+        ('Good morning!', 'One quest today'),
+        ('One quest to go', 'Just FRM left'),
+        ('How was today?', 'Score it out of ten'),
+      ]);
+      // Nothing is planned on Wednesdays.
+      expect(on(cards, 2), [('How was today?', 'Score it out of ten')]);
+      expect(cards.first.detail, 'Gym, FRM and Russian');
+    });
+
+    test('leaves out what is done or past', () {
+      final evening = plan(hour: 12, done: {'gym', 'russian'});
+      expect(on(evening, 0).first, ('One quest to go', 'Just FRM left'));
+      expect((evening.first.button! as DoneButton).activityId, 'frm');
+      expect(
+        on(plan(done: {'gym', 'frm', 'russian'}, isTodayScored: true), 0),
+        isEmpty,
+      );
+    });
+
+    test('goes quiet when the person stays away', () {
+      final cards = plan();
+      const welcome = ('Camp is still here', 'Come light a new fire');
+      for (final daysAhead in [3, 7, 14]) {
+        expect(on(cards, daysAhead), [welcome]);
+      }
+      expect(on(cards, 6), hasLength(1));
+      expect(on(cards, 8), isEmpty);
+      expect(cards.last.day, addDays(today, 14));
+    });
+
+    test('introduces a new visitor the next morning', () {
+      final cards = plan(
+        newcomer: (
+          name: 'owl',
+          art: allVisitors.first.resting(0, isDark: true),
+        ),
+      );
+      expect(on(cards, 1).first, ('New at camp!', 'An owl came to stay'));
+      expect(on(cards, 0).first.$1, 'Good morning!');
+    });
+
+    test('has only the reminders that are on', () {
+      expect(plan(settings: reminderSettingsFrom(null)), isEmpty);
+      final cards = plan(
+        settings: reminderSettingsFrom({
+          'score': {'on': true, 'minute': 1300},
+          'evening': {'on': true, 'minute': 'late'},
+        }),
+      );
+      expect(
+        [for (final card in cards.take(2)) (card.kind, card.minute)],
+        [(ReminderKind.evening, 20 * 60), (ReminderKind.score, 1300)],
+      );
+    });
+  });
+
+  group('in the app', () {
+    late _FakePhone phone;
+    late FakeAlerts alerts;
+    DateTime now() => today.add(const Duration(hours: 9));
+
+    Future<MemoryDocStore> open(
+      WidgetTester tester, {
+      List<QuestTap> taps = const [],
+    }) async {
+      tester.view
+        ..physicalSize = const Size(393, 852)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = MemoryDocStore({
+        'activities/gym': {'name': 'Gym'},
+        'routines/2027-01-01': {
+          'days': {
+            for (var day = 1; day <= 7; day++) '$day': ['gym'],
+          },
+        },
+      });
+      alerts = FakeAlerts(now);
+      phone = _FakePhone()..taps = [...taps];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(store),
+            todayProvider.overrideWithValue(today),
+            nowProvider.overrideWithValue(now),
+            focusAlertsProvider.overrideWithValue(alerts),
+            reminderPhoneProvider.overrideWithValue(phone),
+          ],
+          child: const HabeatApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return store;
+    }
+
+    testWidgets('they are off until turned on, at a chosen time', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(phone.cards, isEmpty);
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('8:00 PM'), findsNothing);
+
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(phone.cards.first.title, 'One quest to go');
+      expect(phone.cards.first.minute, 20 * 60);
+
+      await tester.tap(find.text('8:00 PM'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AM'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      // Too late for today, so it starts tomorrow.
+      expect(phone.cards.first.minute, 8 * 60);
+      expect(phone.cards.first.day, addDays(today, 1));
+
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(phone.cards, isEmpty);
+    });
+
+    testWidgets('a phone that blocks notifications is explained', (
+      tester,
+    ) async {
+      await open(tester);
+      alerts.isAllowed = false;
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('blocks'), findsOneWidget);
+      expect(phone.cards, isEmpty);
+    });
+
+    testWidgets('a quest ticked off on a card counts', (tester) async {
+      final yesterday = addDays(today, -1);
+      final store = await open(
+        tester,
+        taps: [(day: yesterday, activityId: 'gym')],
+      );
+      expect(store.docs['routineDays/2027-01-03'], {
+        'done': {'gym': true},
+      });
+      phone.tick((day: today, activityId: 'gym'));
+      await tester.pumpAndSettle();
+      expect(store.docs['routineDays/2027-01-04'], {
+        'done': {'gym': true},
+      });
+    });
+  });
+}

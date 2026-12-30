@@ -1,10 +1,7 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/file_doc_store.dart';
+import '../data/json_file.dart';
 
 /// Whether a kind of sound is on, and how loud. The volume is kept while it is
 /// off, so turning it back on sounds the same as before.
@@ -116,45 +113,10 @@ class SoundSettings {
   };
 }
 
-/// Keeps the settings on this phone. They aren't part of the records, because
-/// one phone may be loud where another should be quiet.
-class SoundFile {
-  SoundFile._(this._file, this.settings);
-
-  /// Forgets everything. For tests.
-  SoundFile.none() : this._(null, const SoundSettings());
-
-  final File? _file;
-
-  /// As they were when the app opened.
-  final SoundSettings settings;
-  Future<void> _last = Future.value();
-
-  static Future<SoundFile> open(File file) async {
-    Object? json;
-    try {
-      if (await file.exists()) json = jsonDecode(await file.readAsString());
-    } on Exception catch (error) {
-      debugPrint('Sound settings unreadable: $error');
-    }
-    return SoundFile._(file, SoundSettings.fromJson(json));
-  }
-
-  /// One at a time, so an older choice never lands on a newer one.
-  Future<void> save(SoundSettings settings) => _last = _last.then((_) async {
-    final file = _file;
-    if (file == null) return;
-    try {
-      await writeSafely(file, jsonEncode(settings.toJson()));
-    } on FileSystemException catch (error) {
-      debugPrint('Sound settings not saved: $error');
-    }
-  });
-}
-
 class SoundSettingsNotifier extends Notifier<SoundSettings> {
   @override
-  SoundSettings build() => ref.watch(soundFileProvider).settings;
+  SoundSettings build() =>
+      SoundSettings.fromJson(ref.watch(soundFileProvider).content);
 
   void setEffects(SoundLevel effects) => _set(state.copyWith(effects: effects));
 
@@ -166,11 +128,11 @@ class SoundSettingsNotifier extends Notifier<SoundSettings> {
 
   void _set(SoundSettings settings) {
     state = settings;
-    ref.read(soundFileProvider).save(settings);
+    ref.read(soundFileProvider).save(settings.toJson());
   }
 }
 
-final soundFileProvider = Provider((ref) => SoundFile.none());
+final soundFileProvider = Provider((ref) => JsonFile.none());
 
 final soundSettingsProvider =
     NotifierProvider<SoundSettingsNotifier, SoundSettings>(

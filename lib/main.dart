@@ -12,8 +12,11 @@ import 'account/firebase_config.dart';
 import 'app.dart';
 import 'core/phone.dart';
 import 'data/file_doc_store.dart';
+import 'data/json_file.dart';
 import 'focus/focus_alerts.dart';
 import 'guide/guide_seen.dart';
+import 'reminders/reminder_phone.dart';
+import 'reminders/reminder_settings.dart';
 import 'sound/playing_notice.dart';
 import 'sound/sound_player.dart';
 import 'sound/sound_settings.dart';
@@ -27,7 +30,8 @@ Future<void> main() async {
   });
   final folder = await getApplicationSupportDirectory();
   final store = await FileDocStore.open(File('${folder.path}/habeat.json'));
-  final sound = await SoundFile.open(File('${folder.path}/sound.json'));
+  final sound = await JsonFile.open(File('${folder.path}/sound.json'));
+  final reminders = await JsonFile.open(File('${folder.path}/reminders.json'));
   final guide = await GuideSeen.open(File('${folder.path}/guide-seen'));
   const project = firebaseProject;
   final cloud = project == null ? null : await FirebaseCloud.start(project);
@@ -42,8 +46,11 @@ Future<void> main() async {
         soundFileProvider.overrideWithValue(sound),
         soundPlayerProvider.overrideWithValue(PhoneSoundPlayer()),
         phoneProvider.overrideWithValue(phone),
-        if (phone != null)
+        reminderFileProvider.overrideWithValue(reminders),
+        if (phone != null) ...[
           playingNoticeProvider.overrideWithValue(AndroidPlayingNotice(phone)),
+          reminderPhoneProvider.overrideWithValue(AndroidReminders(phone)),
+        ],
       ],
       child: const HabeatApp(),
     ),

@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 
@@ -30,10 +32,10 @@ class PixelCanvas(private val context: Context, val width: Float, val height: Fl
 
     /** One of the app's drawings from `assets/sprites`, each pixel [scale] wide. */
     fun sprite(name: String, x: Float, y: Float, scale: Float) {
-        val image = sprites.getOrPut(name) {
-            context.assets.open("flutter_assets/assets/sprites/$name.png")
-                .use(BitmapFactory::decodeStream)
-        }
+        picture(sprite(context, name), x, y, scale)
+    }
+
+    fun picture(image: Bitmap, x: Float, y: Float, scale: Float) {
         canvas.drawBitmap(image, Matrix().apply { setScale(scale, scale); postTranslate(x, y) }, shapes)
     }
 
@@ -45,11 +47,7 @@ class PixelCanvas(private val context: Context, val width: Float, val height: Fl
         text: String, x: Float, y: Float, size: Float, color: Int,
         maxWidth: Float = width - x,
     ): Float {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = font(context)
-            textSize = size
-            this.color = color
-        }
+        val paint = paint(size, color)
         val shown = TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
         val font = paint.fontMetrics
         val baseline = y + (size - (font.descent - font.ascent)) / 2 - font.ascent
@@ -57,11 +55,47 @@ class PixelCanvas(private val context: Context, val width: Float, val height: Fl
         return x + paint.measureText(shown)
     }
 
-    private companion object {
-        val sprites = mutableMapOf<String, Bitmap>()
-        var font: Typeface? = null
+    /** Text that goes on in up to [lines] lines of [size] high, starting at the top. */
+    fun paragraph(text: String, size: Float, color: Int, maxWidth: Int, lines: Int): Paragraph {
+        val paint = paint(size, color)
+        val font = paint.fontMetrics
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth)
+            .setMaxLines(lines)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setIncludePad(false)
+            // No single word on the last line.
+            .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+            .setLineSpacing(size - (font.descent - font.ascent), 1f)
+            .build()
+        return Paragraph(layout, layout.lineCount * size)
+    }
 
-        fun font(context: Context) = font ?: Typeface.createFromAsset(
+    fun draw(paragraph: Paragraph, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        paragraph.layout.draw(canvas)
+        canvas.restore()
+    }
+
+    class Paragraph(val layout: StaticLayout, val height: Float)
+
+    private fun paint(size: Float, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = font(context)
+        textSize = size
+        this.color = color
+    }
+
+    companion object {
+        /** One of the app's drawings from `assets/sprites`. */
+        fun sprite(context: Context, name: String): Bitmap = sprites.getOrPut(name) {
+            context.assets.open("flutter_assets/assets/sprites/$name.png")
+                .use(BitmapFactory::decodeStream)
+        }
+
+        private val sprites = mutableMapOf<String, Bitmap>()
+        private var font: Typeface? = null
+
+        private fun font(context: Context) = font ?: Typeface.createFromAsset(
             context.assets, "flutter_assets/assets/fonts/Jersey10-Regular.ttf",
         ).also { font = it }
     }

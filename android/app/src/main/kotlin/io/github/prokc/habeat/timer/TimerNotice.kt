@@ -2,19 +2,18 @@ package io.github.prokc.habeat.timer
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
-import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import io.github.prokc.habeat.MainActivity
-import io.github.prokc.habeat.R
 import io.github.prokc.habeat.draw.Card
+import io.github.prokc.habeat.makeChannel
+import io.github.prokc.habeat.notice
+import io.github.prokc.habeat.noticeButton
 
 /**
  * The timer outside the app: a notification while it runs, and an alert when
@@ -152,8 +151,15 @@ class TimerNotice(private val context: Context) {
         running(store.timer?.takeIf { it.phase(now) != Phase.OVER }, now)
 
     private fun running(timer: FocusTimer?, now: Long): Notification {
-        channel(RUNNING, "Pomodoro timer", "Shown while the timer runs", null)
-        val builder = builder(RUNNING)
+        notifications.makeChannel(
+            RUNNING, "Pomodoro timer", "Shown while the timer runs", NotificationManager.IMPORTANCE_LOW,
+        )
+        if (Build.VERSION.SDK_INT >= 26) {
+            // From when it was only shown with a background sound.
+            notifications.deleteNotificationChannel("focus_sound")
+        }
+        val builder = notice(context, RUNNING, "focus")
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -174,7 +180,7 @@ class TimerNotice(private val context: Context) {
             builder.addAction(
                 if (isPaused) button("Resume", RESUME, timer) else button("Pause", PAUSE, timer),
             )
-            builder.addAction(action("Give up", open("giveUp")))
+            builder.addAction(noticeButton("Give up", MainActivity.open(context, "giveUp")))
         }
         // On a lock screen that hides private things, the quest stays out.
         if (timer.quest != null) {
@@ -189,13 +195,17 @@ class TimerNotice(private val context: Context) {
         val isFocus = kind == FOCUS_DONE
         val sound = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$kind")
         // The names from before: Android keeps a channel's sound and the person's settings.
-        channel(
+        notifications.makeChannel(
             kind,
             if (isFocus) "Focus over" else "Break over",
             if (isFocus) "When a focus session is over" else "When a break is over",
+            NotificationManager.IMPORTANCE_HIGH,
             sound,
         )
-        val builder = builder(kind).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
+        val builder = notice(context, kind, "focus")
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_ALARM)
         if (Build.VERSION.SDK_INT < 26) {
             @Suppress("DEPRECATION")
             builder.setSound(sound).setPriority(Notification.PRIORITY_HIGH)
@@ -205,44 +215,8 @@ class TimerNotice(private val context: Context) {
         notifications.notify(id, builder.build())
     }
 
-    private fun builder(channel: String): Notification.Builder {
-        @Suppress("DEPRECATION")
-        val builder =
-            if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel)
-            else Notification.Builder(context)
-        return builder
-            .setSmallIcon(R.drawable.ic_stat_fire)
-            .setColor(EMBER)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(open("focus"))
-    }
-
-    private fun channel(id: String, name: String, about: String, sound: Uri?) {
-        if (Build.VERSION.SDK_INT < 26) return
-        val importance =
-            if (sound == null) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_HIGH
-        notifications.createNotificationChannel(
-            NotificationChannel(id, name, importance).apply {
-                description = about
-                setShowBadge(sound != null)
-                if (sound != null) {
-                    val use = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
-                    setSound(sound, use)
-                }
-            },
-        )
-        // From when it was only shown with a background sound.
-        notifications.deleteNotificationChannel("focus_sound")
-    }
-
     private fun button(label: String, action: String, timer: FocusTimer) =
-        action(label, broadcast(action, timer.startedAt))
-
-    private fun action(label: String, intent: PendingIntent) =
-        Notification.Action.Builder(null as Icon?, label, intent).build()
-
-    private fun open(place: String) = MainActivity.open(context, place)
+        noticeButton(label, broadcast(action, timer.startedAt))
 
     private fun alarm(action: String) = broadcast(action, 0)
 
@@ -257,7 +231,6 @@ class TimerNotice(private val context: Context) {
         const val RUNNING_ID = 13
         private const val FOCUS_DONE_ID = 11
         private const val BREAK_OVER_ID = 12
-        private const val EMBER = 0xFFFF8A2B.toInt()
 
         private const val RUNNING = "focus_timer"
         /** Each names a channel and its sound in `res/raw`. */
