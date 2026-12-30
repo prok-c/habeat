@@ -113,4 +113,52 @@ class ReminderNoticeTest {
         assertTrue(texts.isEmpty())
         assertTrue(alarms.scheduledAlarms.isEmpty())
     }
+
+    @Test
+    fun `opening the app doesn't lose a card whose alarm is late`() {
+        notice.follow(plan, at(7))
+        notice.follow(plan, at(8, 5))
+        assertEquals(listOf("Good morning! Two quests today Gym and FRM"), texts)
+        // The app plans again with every change.
+        notice.follow(plan, at(8, 6))
+        assertEquals(1, texts.size)
+    }
+
+    @Test
+    fun `a time that has passed starts tomorrow`() {
+        notice.follow("[]", at(8, 55))
+        notice.follow(plan, at(9))
+        assertTrue(texts.isEmpty())
+        assertEquals(listOf(at(20)), nextAlarm)
+    }
+
+    @Test
+    fun `a card on the screen follows what gets done`() {
+        notice.follow(plan, at(12))
+        notice.refresh(at(20))
+        notice.follow(plan.replace("Just Gym left", "Just FRM left"), at(20, 5))
+        assertEquals(listOf("One quest to go Just FRM left"), texts)
+        notice.follow("[]", at(20, 6))
+        assertTrue(texts.isEmpty())
+    }
+
+    @Test
+    fun `a card that was swiped away doesn't return`() {
+        notice.follow(plan, at(7))
+        notice.refresh(at(8))
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+        notice.follow(plan.replace("Gym and FRM", "Gym"), at(8, 5))
+        assertTrue(texts.isEmpty())
+    }
+
+    @Test
+    fun `a card put off for later survives a new plan`() {
+        notice.follow(plan, at(7))
+        val card = store.plan.first()
+        notice.refresh(at(8))
+        notice.later(card, at(8, 5))
+        notice.follow(plan, at(8, 10))
+        assertTrue(texts.isEmpty())
+        assertEquals(listOf(at(9, 5)), nextAlarm)
+    }
 }

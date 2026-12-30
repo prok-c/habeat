@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.github.prokc.habeat.reminder.ReminderNotice
 import io.github.prokc.habeat.timer.TimerService
 
 class MainActivity : FlutterActivity() {
@@ -31,6 +32,7 @@ class MainActivity : FlutterActivity() {
         val place = intent.getStringExtra(PLACE) ?: return
         // So that opening the app again from its icon doesn't go there too.
         intent.removeExtra(PLACE)
+        ReminderNotice(this).clear()
         bridge?.open(place)
     }
 
