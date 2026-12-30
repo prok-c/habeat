@@ -11,6 +11,7 @@ import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/phone.dart';
 import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
+import 'package:habeat/data/trial.dart';
 import 'package:habeat/focus/focus_alerts.dart';
 import 'package:habeat/focus/focus_repository.dart';
 import 'package:habeat/reminders/reminder_phone.dart';
@@ -201,6 +202,7 @@ void main() {
     Future<MemoryDocStore> open(
       WidgetTester tester, {
       List<QuestTap> taps = const [],
+      List<int> gymDays = const [1, 2, 3, 4, 5, 6, 7],
     }) async {
       tester.view
         ..physicalSize = const Size(393, 852)
@@ -210,7 +212,7 @@ void main() {
         'activities/gym': {'name': 'Gym'},
         'routines/2027-01-01': {
           'days': {
-            for (var day = 1; day <= 7; day++) '$day': ['gym'],
+            for (final day in gymDays) '$day': ['gym'],
           },
         },
       });
@@ -290,6 +292,41 @@ void main() {
       expect(alerts.onTime, isTrue);
       expect(find.text('Allow alarms'), findsNothing);
       expect(phone.cards, isNotEmpty);
+    });
+
+    testWidgets('a reminder with nothing to send today says why', (
+      tester,
+    ) async {
+      // Only on Thursdays, and it is Monday.
+      await open(tester, gymDays: [4]);
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('No quests planned for today'), findsNothing);
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('No quests planned for today'), findsOneWidget);
+      expect(
+        find.text('Nothing to remind you of today or tomorrow.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('done quests and test data are explained too', (tester) async {
+      await open(tester);
+      phone.tick((day: today, activityId: 'gym'));
+      await tester.tap(find.byTooltip('Profile and settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(find.text("Today's quests are all done"), findsOneWidget);
+      expect(find.textContaining('Next: tomorrow'), findsOneWidget);
+
+      final context = tester.element(find.text("Today's quests are all done"));
+      ProviderScope.containerOf(context)
+          .read(trialProvider.notifier)
+          .start(const {});
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Test data doesn't send"), findsOneWidget);
     });
 
     testWidgets('a quest ticked off on a card counts', (tester) async {

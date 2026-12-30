@@ -9,6 +9,7 @@ import '../core/today.dart';
 import '../data/trial.dart';
 import '../game/progress_provider.dart';
 import '../logs/log_repository.dart';
+import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import 'reminder_phone.dart';
 import 'reminder_plan.dart';
@@ -56,6 +57,30 @@ final reminderPlanProvider = Provider<List<ReminderCard>?>((ref) {
           (name: visitor.name, art: visitor.resting(0, isDark: true)),
     ].firstOrNull,
   );
+});
+
+/// Why a reminder that is on has nothing to send today, for each such kind.
+final quietTodayProvider = Provider<Map<ReminderKind, String>>((ref) {
+  final plan = ref.watch(reminderPlanProvider);
+  if (plan == null) return const {};
+  final today = ref.watch(todayProvider);
+  final settings = ref.watch(reminderSettingsProvider);
+  final activities = ref.watch(activitiesProvider).value ?? const {};
+  final routines = ref.watch(routinesProvider).value ?? const [];
+  final isAnyPlanned = routineOn(
+    routines,
+    today,
+  ).on(today.weekday).any(activities.containsKey);
+  return {
+    for (final kind in ReminderKind.values)
+      if (settings[kind]!.isOn &&
+          !plan.any((card) => card.kind == kind && card.day == today))
+        kind: switch (kind) {
+          ReminderKind.score => 'Today already has a score',
+          _ when isAnyPlanned => "Today's quests are all done",
+          _ => 'No quests planned for today',
+        },
+  };
 });
 
 /// Keeps the phone's reminders in line with the records and the settings, and

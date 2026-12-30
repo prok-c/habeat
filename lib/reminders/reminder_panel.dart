@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
+import '../data/trial.dart';
 import '../focus/focus_alerts.dart';
 import '../focus/focus_repository.dart';
 import 'reminder_keeper.dart';
@@ -55,17 +56,20 @@ class _ReminderPanelState extends ConsumerState<ReminderPanel> {
 
   /// Says when the next one comes, as there may be nothing to remind of today.
   String _next(BuildContext context) {
+    if (ref.watch(trialProvider) != null) {
+      return "Test data doesn't send reminders. Go back to your own records "
+          'to get them.';
+    }
     final plan = ref.watch(reminderPlanProvider);
     if (plan == null) return '';
     final now = ref.watch(nowProvider)();
     final next = plan.where((card) => card.at.isAfter(now)).firstOrNull;
-    if (next == null) return 'There is nothing to remind you of yet.';
     final today = dateOnly(now);
-    final day = next.day == today
-        ? 'today'
-        : next.day == addDays(today, 1)
-        ? 'tomorrow'
-        : 'on ${weekdayNames[next.day.weekday - 1]}';
+    // Later ones are for people who stay away.
+    if (next == null || next.day.isAfter(addDays(today, 1))) {
+      return 'Nothing to remind you of today or tomorrow.';
+    }
+    final day = next.day == today ? 'today' : 'tomorrow';
     return 'Next: $day at ${TimeOfDay.fromDateTime(next.at).format(context)}, '
         '"${next.title}"';
   }
@@ -95,6 +99,7 @@ class _ReminderPanelState extends ConsumerState<ReminderPanel> {
   Widget build(BuildContext context) {
     if (ref.watch(reminderPhoneProvider) == null) return const SizedBox();
     final settings = ref.watch(reminderSettingsProvider);
+    final quietToday = ref.watch(quietTodayProvider);
     final isAnyOn = settings.values.any((time) => time.isOn);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +120,7 @@ class _ReminderPanelState extends ConsumerState<ReminderPanel> {
               ])
                 _ReminderRow(
                   label: label,
-                  about: about,
+                  about: quietToday[kind] ?? about,
                   time: settings[kind]!,
                   onSwitched: (isOn) => _switch(kind, isOn),
                   onTime: () => _pickTime(kind, settings[kind]!.minute),
