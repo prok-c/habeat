@@ -10,6 +10,8 @@ import io.github.prokc.habeat.timer.FocusTimer
 import io.github.prokc.habeat.timer.TimerNotice
 import io.github.prokc.habeat.timer.TimerService
 import io.github.prokc.habeat.timer.TimerStore
+import io.github.prokc.habeat.widget.StreakStore
+import io.github.prokc.habeat.widget.StreakWidget
 
 /** The line between the app and its notifications. `lib/core/phone.dart` is the other end. */
 class PhoneBridge(private val context: Context, messenger: BinaryMessenger) {
@@ -29,6 +31,10 @@ class PhoneBridge(private val context: Context, messenger: BinaryMessenger) {
             "takeTaps" -> return TimerStore(context).takeTaps()
             "followReminders" -> ReminderNotice(context).follow(call.arguments as String)
             "takeQuestTaps" -> return ReminderStore(context).takeTaps()
+            "followStreak" -> {
+                StreakStore(context).save(call.arguments as String)
+                StreakWidget.update(context)
+            }
             "takePlace" -> return place.also { place = null }
             "holdSound" -> TimerService.start(context, call.arguments as String)
             "releaseSound" -> TimerService.stop(context)

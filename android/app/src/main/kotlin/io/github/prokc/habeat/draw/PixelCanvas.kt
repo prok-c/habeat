@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -16,14 +17,25 @@ import android.text.TextUtils
  * Draws pixel art and Jersey 10 into a picture. Android lets notifications and
  * widgets show pictures, but not an app's own font. Sizes are in dp.
  */
-class PixelCanvas(private val context: Context, val width: Float, val height: Float) {
+class PixelCanvas(
+    private val context: Context, val width: Float, val height: Float,
+    /** How round the corners are. */
+    corner: Float = 0f,
+) {
     private val dp = context.resources.displayMetrics.density
     val bitmap: Bitmap = Bitmap.createBitmap(
         (width * dp).toInt(), (height * dp).toInt(), Bitmap.Config.ARGB_8888,
     )
-    private val canvas = Canvas(bitmap).apply { scale(dp, dp) }
+    private val canvas = Canvas(bitmap)
     /** Pixels stay sharp only without smoothing, which is on by default. */
     private val shapes = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+
+    init {
+        canvas.scale(dp, dp)
+        if (corner > 0) {
+            canvas.clipPath(Path().apply { addRoundRect(0f, 0f, width, height, corner, corner, Path.Direction.CW) })
+        }
+    }
 
     fun box(x: Float, y: Float, width: Float, height: Float, color: Int) {
         shapes.color = color
@@ -54,6 +66,8 @@ class PixelCanvas(private val context: Context, val width: Float, val height: Fl
         canvas.drawText(shown, x, baseline, paint)
         return x + paint.measureText(shown)
     }
+
+    fun measure(text: String, size: Float) = paint(size, 0).measureText(text)
 
     /** Text that goes on in up to [lines] lines of [size] high, starting at the top. */
     fun paragraph(text: String, size: Float, color: Int, maxWidth: Int, lines: Int): Paragraph {
