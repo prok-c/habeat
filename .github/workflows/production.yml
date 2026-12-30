@@ -1,0 +1,43 @@
+name: Release to production
+
+# Makes a tested UAT build the one that everybody downloads.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number, such as 43. Leave empty for the newest.
+        required: false
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BUILD: ${{ inputs.build }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          if [ -z "$BUILD" ]; then
+            BUILD=$(gh release list --limit 100 --json tagName --jq \
+              '[.[].tagName | select(test("^build-[0-9]+$")) | ltrimstr("build-") | tonumber] | max')
+          fi
+          if ! [[ "$BUILD" =~ ^[0-9]+$ ]]; then
+            echo "::error::'$BUILD' is not a build number."
+            exit 1
+          fi
+          current=$(gh release view --json tagName --jq .tagName)
+          current=${current#build-}
+          # Android refuses to go back to a lower number.
+          if [ "$BUILD" -le "$current" ]; then
+            echo "::error::Production already has build $current. Pick a higher number than that."
+            exit 1
+          fi
+          gh release edit "build-$BUILD" --prerelease=false --latest \
+            --notes "Open habeat.apk on an Android phone to install or update."
+          echo "Build $BUILD is now in production." >> "$GITHUB_STEP_SUMMARY"

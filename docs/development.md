@@ -9,7 +9,7 @@ Install [Flutter](https://docs.flutter.dev/get-started/install) 3.50.4, then:
 ```
 flutter pub get
 flutter test
-flutter run
+flutter run --flavor uat
 ```
 
 ## Where things are
@@ -86,16 +86,44 @@ Sound settings stay on the phone and aren't synced. The timer's alerts are playe
 Android, from `android/app/src/main/res/raw`. Android keeps the first sound it gets for
 an alert, so a new one needs a new channel id in `lib/focus/focus_alerts.dart`.
 
+## UAT and production
+
+There are two apps, built from the same code as Flutter flavors:
+
+| | UAT | Production |
+| --- | --- | --- |
+| Flavor | `uat` | `prod` |
+| Name on the phone | Habeat UAT, with a teal icon | Habeat |
+| App ID | `io.github.prokc.habeat.uat` | `io.github.prokc.habeat` |
+| Changes | On every merge to `main` | When someone releases it |
+| Cloud saving | None yet | Firebase project `habeat-mobile` |
+| Download | [habeat-uat.apk](https://github.com/prok-c/habeat/releases/download/uat/habeat-uat.apk) | [habeat.apk](https://github.com/prok-c/habeat/releases/latest/download/habeat.apk) |
+
+They install side by side and share no records. To test with a copy of real records,
+use **Export** in Habeat and **Import** in Habeat UAT.
+
+To release what is in UAT, open
+[Release to production](https://github.com/prok-c/habeat/actions/workflows/production.yml)
+and choose **Run workflow**. It publishes the production app from the newest UAT build,
+without building again. To release an older one, fill in its number. Android's app info
+shows the number of an installed UAT app, like `1.0.0-uat.43`. If the change needs new
+database rules, publish those first.
+
+UAT has no sign-in because it must not reach people's real records. To add it, create a
+second Firebase project, register the UAT app ID there, publish the database rules,
+and fill in `_uat` in `lib/account/firebase_config.dart`. Until then, sign-in and sync
+can only be tried in production.
+
 ## Builds
 
-Every change to `main` publishes a release with the APK.
-It also holds `habeat-play-store.aab`, the same app in the format the Play Store takes.
-Its build number goes up by itself, as Google Play requires. Google Play signs the app
-again with a key of its own, so the copy from the store and the APK can't update each
-other.
+Every change to `main` makes a pre-release named after its build number. It holds
+`habeat-uat.apk`, `habeat.apk` and `habeat-play-store.aab`, the same production app in the
+format the Play Store takes. The build number goes up by itself, as Google Play requires.
+Google Play signs the app again with a key of its own, so the copy from the store and the
+APK can't update each other.
 
-Each pull request also builds an Android preview, attached to its CI run as
-`habeat-preview-apk`. It is signed with the key in the repository secret
+Each pull request also builds both, attached to its CI run as `habeat-uat` and
+`habeat-prod`. Try the UAT one. They are signed with the key in the repository secret
 `ANDROID_SIGNING_KEY` (a base64 PKCS #12 file), so a new build updates an installed
 one. Without that secret each build gets a throwaway key, and has to replace the
 installed app, which deletes its data.

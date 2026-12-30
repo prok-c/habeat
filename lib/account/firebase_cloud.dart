@@ -10,16 +10,18 @@ import 'account.dart';
 import 'firebase_config.dart';
 
 class FirebaseCloud implements Cloud {
-  FirebaseCloud._();
+  FirebaseCloud._(this._project);
 
-  static Future<FirebaseCloud> start() async {
-    await Firebase.initializeApp(options: firebaseOptions);
-    return FirebaseCloud._().._keepEverything();
+  static Future<FirebaseCloud> start(FirebaseProject project) async {
+    await Firebase.initializeApp(options: project.options);
+    return FirebaseCloud._(project).._keepEverything();
   }
+
+  final FirebaseProject _project;
 
   /// Set up on first use, so a problem with it can't stop the app from opening.
   late final Future<GoogleSignIn> _google = GoogleSignIn.instance
-      .initialize(serverClientId: googleServerClientId)
+      .initialize(serverClientId: _project.googleServerClientId)
       .then((_) => GoogleSignIn.instance);
 
   FirebaseAuth get _auth => FirebaseAuth.instance;

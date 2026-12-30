@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../account/cloud_panel.dart';
 import '../analytics/analytics_screen.dart';
+import '../core/app_version.dart';
 import '../core/pixel.dart';
+import '../core/theme.dart';
 import '../export/export_panel.dart';
 import '../sound/sound_panel.dart';
 import 'about_panel.dart';
@@ -18,6 +20,7 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
+          if (isUat) const UatNote(),
           Panel(
             onTap: () => Navigator.push(
               context,
@@ -37,6 +40,22 @@ class ProfileScreen extends StatelessWidget {
           const AboutPanel(),
         ],
       ),
+    ),
+  );
+}
+
+/// Tells the test app from the real one.
+class UatNote extends StatelessWidget {
+  const UatNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(bottom: 16),
+    child: Text(
+      'This is $appName, for trying changes first. Its records are apart from '
+      'your real Habeat. To test with a copy of them, use Export there and '
+      'Import here.',
+      style: quietStyle,
     ),
   );
 }
