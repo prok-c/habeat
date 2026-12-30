@@ -22,6 +22,7 @@ class TestPerson {
     this.doneToday = true,
     this.doesAll = false,
     this.misses = false,
+    this.hasEverything = false,
   });
 
   /// Length of the routine, today included.
@@ -35,6 +36,10 @@ class TestPerson {
 
   /// Skips whole days now and then, which puts the fire out.
   final bool misses;
+
+  /// Also has more logs, many notes, up to three focus sessions a day and a
+  /// change of routine, so that no screen is empty.
+  final bool hasEverything;
 }
 
 const testPeople = {
@@ -46,6 +51,7 @@ const testPeople = {
   'streak-299-tick-today-for-300': TestPerson(300, doneToday: false),
   'streak-400': TestPerson(400),
   'on-and-off': TestPerson(200, misses: true),
+  'everything': TestPerson(1000, hasEverything: true),
 };
 
 /// The day the files are written for. The app moves it to the real today.
@@ -60,6 +66,30 @@ const _week = {
   6: ['tennis', 'study', 'language'],
   7: ['reading', 'photos'],
 };
+
+/// The week of someone who has everything, until half a year ago.
+const _earlierWeek = {
+  1: ['gym', 'reading'],
+  2: ['tennis', 'study'],
+  3: ['gym', 'study'],
+  4: ['singing', 'code'],
+  5: ['gym', 'reading'],
+  6: ['tennis', 'photos'],
+  7: ['reading', 'photos'],
+};
+const _daysOnNewWeek = 180;
+
+const _notes = [
+  'Slept well and got up early',
+  'Rain all day, so we played inside',
+  'New personal best at the gym!',
+  'Tired, but did the important things',
+  'Saw a kingfisher by the river',
+  'Long call with an old friend',
+  'Made-up notes can be long too. This one goes on for a while, to show how a '
+      'day looks when somebody has a lot to say about it: what went well, what '
+      'did not, and what to try tomorrow.',
+];
 
 const _colors = ['D94F4F', 'E8963A', 'E8D44D', '9CCB4B', '5EAD42'];
 
@@ -87,7 +117,20 @@ Map<String, Fields> testRecords(TestPerson person) {
     'activities/reading': {'name': 'Reading'},
     'activities/photos': {'name': 'Photography'},
     'routines/${dateKey(start)}': {
-      'days': {for (final day in _week.entries) '${day.key}': day.value},
+      'days': {
+        for (final day in (person.hasEverything ? _earlierWeek : _week).entries)
+          '${day.key}': day.value,
+      },
+    },
+    if (person.hasEverything) ...{
+      'routines/${dateKey(addDays(_today, 1 - _daysOnNewWeek))}': {
+        'days': {for (final day in _week.entries) '${day.key}': day.value},
+      },
+      'profile/focus': {'focus': 50, 'rest': 10},
+      for (var year = start.year; year <= _today.year; year++) ...{
+        'logs/energy-$year': {'title': 'Energy', 'year': year, 'position': 2},
+        'logs/weather-$year': {'title': 'Weather', 'year': year, 'position': 3},
+      },
     },
     for (var year = start.year; year <= _today.year; year++) ...{
       'logs/mood-$year': {'title': 'Mood', 'year': year, 'position': 0},
@@ -98,7 +141,12 @@ Map<String, Fields> testRecords(TestPerson person) {
     if (day == _today && !person.doneToday) continue;
     if (person.misses && random.nextDouble() < 0.2) continue;
     final date = dateKey(day);
-    final planned = [..._week[day.weekday]!]..shuffle(random);
+    final week =
+        person.hasEverything &&
+            day.isBefore(addDays(_today, 1 - _daysOnNewWeek))
+        ? _earlierWeek
+        : _week;
+    final planned = [...week[day.weekday]!]..shuffle(random);
     final least = (planned.length / 2).ceil();
     final count = person.doesAll
         ? planned.length
@@ -134,6 +182,40 @@ Map<String, Fields> testRecords(TestPerson person) {
         },
       };
     }
+    if (person.hasEverything) _addMore(docs, day, done, mood, random);
   }
   return docs;
+}
+
+void _addMore(
+  Map<String, Fields> docs,
+  DateTime day,
+  List<String> done,
+  int mood,
+  Random random,
+) {
+  final date = dateKey(day);
+  if (random.nextInt(3) == 0) {
+    docs['logs/mood-${day.year}/days/$date']!['note'] =
+        _notes[random.nextInt(_notes.length)];
+  }
+  // Follows the mood from a distance.
+  final energy = (mood + random.nextInt(5) - 2).clamp(1, 10);
+  docs['logs/energy-${day.year}/days/$date'] = {
+    'score': energy,
+    'color': _colors[(energy - 1) ~/ 2],
+  };
+  // A log of colors only: sun, clouds or rain.
+  docs['logs/weather-${day.year}/days/$date'] = {
+    'color': const ['FFE100', '8B8B8B', '00BBFF'][random.nextInt(3)],
+  };
+  docs['focusDays/$date'] = {
+    'sessions': {
+      for (var i = 1; i <= 1 + random.nextInt(3); i++)
+        '$i': {
+          'minutes': const [15, 25, 50, 90][random.nextInt(4)],
+          'activityId': i == 3 ? null : done[random.nextInt(done.length)],
+        },
+    },
+  };
 }
