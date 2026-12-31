@@ -59,6 +59,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Camp details'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Share my camp'));
     await tester.pumpAndSettle();
   }

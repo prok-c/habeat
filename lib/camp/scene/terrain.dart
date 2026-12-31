@@ -6,6 +6,7 @@ import '../visitors/spot.dart';
 import 'campfire.dart';
 import 'scene_layer.dart';
 import 'sky.dart';
+import 'tall_scene.dart';
 
 /// The place where the camp is. The home and the visitors are put into it.
 abstract class Terrain {
@@ -32,6 +33,10 @@ abstract class Terrain {
 
   /// Where a visitor that likes [spot] is. Not every place has treetops.
   Spot spotFor(Spot spot) => spot;
+
+  /// The same place high enough to fill the camp page. Without one, the page has
+  /// the wide scene at the top.
+  TallScene? get tall => null;
 }
 
 /// The clearing between the pines.
@@ -44,4 +49,7 @@ class Forest extends Terrain {
   @override
   ImageProvider backdrop(CampTime time) =>
       AssetImage('assets/sprites/scene_${time.name}.png');
+
+  @override
+  TallScene get tall => const ForestClearing();
 }

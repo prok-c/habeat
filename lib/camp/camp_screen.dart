@@ -14,6 +14,7 @@ import '../sound/sound_effects.dart';
 import 'camp_look.dart';
 import 'camp_scene.dart';
 import 'postcard/postcard_screen.dart';
+import 'tall_camp.dart';
 import 'visitors/visitor_picker.dart';
 
 /// The score: level, fire, habit streaks and the animals that have come.
@@ -32,51 +33,135 @@ class CampScreen extends ConsumerWidget {
     final current = {
       for (var weekday = 1; weekday <= 7; weekday++) ...routine.on(weekday),
     };
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        CampScene(
-          child: Row(
+    final streaks = {
+      for (final id in current)
+        ?activities[id]: progress.habits[id] ?? const Streak(),
+    };
+    final details = _Details(progress, streaks);
+    final tall = ref.watch(campLookProvider).terrain.tall;
+    if (tall == null) {
+      return ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const CampScene(child: _Title()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [_LevelPanel(progress), details],
+            ),
+          ),
+        ],
+      );
+    }
+    return TallCamp(
+      tall,
+      title: const _Title(),
+      summary: _Summary(progress),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
             children: [
-              const ProfileButton(),
-              const SizedBox(width: 4),
-              Expanded(child: Text('Camp', style: text.headlineLarge)),
-              FilledButton(
-                onPressed: () {
-                  ref.read(soundsProvider).play(SoundEffect.save);
-                  ref.read(saverProvider.notifier).save();
-                },
-                child: const Text('Save'),
-              ),
+              Text(_xpToNextLevel(progress), style: quietStyle),
+              Text('Best: ${dayCount(progress.fire.best)}', style: quietStyle),
+              Text('Spare logs: ${progress.spareLogs}', style: quietStyle),
             ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _LevelPanel(progress),
-              const SizedBox(height: 12),
-              const _ShareButton(),
-              const SectionTitle('Habit streaks', trailing: 'Now / best'),
-              if (current.isEmpty)
-                const Text(
-                  'Set up a routine to start your first streak.',
-                  style: quietStyle,
-                ),
-              for (final id in current)
-                if (activities[id] case final activity?)
-                  _HabitRow(activity, progress.habits[id] ?? const Streak()),
-              VisitorPicker(progress),
-              ?ref.watch(campLookProvider).panel,
-            ],
-          ),
-        ),
-      ],
+          details,
+        ],
+      ),
     );
   }
+}
+
+class _Title extends ConsumerWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Row(
+    children: [
+      const ProfileButton(),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Text('Camp', style: Theme.of(context).textTheme.headlineLarge),
+      ),
+      FilledButton(
+        onPressed: () {
+          ref.read(soundsProvider).play(SoundEffect.save);
+          ref.read(saverProvider.notifier).save();
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}
+
+/// What stays in view below a tall camp.
+class _Summary extends StatelessWidget {
+  const _Summary(this.progress);
+
+  final Progress progress;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Text(
+              'Level ${progress.level}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge!
+                  .copyWith(color: AppColors.gold),
+            ),
+          ),
+          Text('Fire: ${dayCount(progress.fire.current)}', maxLines: 1),
+        ],
+      ),
+      PixelBar(progress.xpInLevel / progress.xpForNextLevel),
+    ],
+  );
+}
+
+String _xpToNextLevel(Progress progress) =>
+    '${progress.xpForNextLevel - progress.xpInLevel} XP to level '
+    '${progress.level + 1}';
+
+/// Everything about the camp but the level and the fire.
+class _Details extends ConsumerWidget {
+  const _Details(this.progress, this.streaks);
+
+  final Progress progress;
+
+  /// Those of the activities in the routine.
+  final Map<Activity, Streak> streaks;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const _ShareButton(),
+      const SectionTitle('Habit streaks', trailing: 'Now / best'),
+      if (streaks.isEmpty)
+        const Text(
+          'Set up a routine to start your first streak.',
+          style: quietStyle,
+        ),
+      for (final MapEntry(key: activity, value: streak) in streaks.entries)
+        _HabitRow(activity, streak),
+      VisitorPicker(progress),
+      ?ref.watch(campLookProvider).panel,
+    ],
+  );
 }
 
 class _LevelPanel extends StatelessWidget {
@@ -98,11 +183,7 @@ class _LevelPanel extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge!
                   .copyWith(color: AppColors.gold),
             ),
-            Text(
-              '${progress.xpForNextLevel - progress.xpInLevel} XP to level '
-              '${progress.level + 1}',
-              style: quietStyle,
-            ),
+            Text(_xpToNextLevel(progress), style: quietStyle),
           ],
         ),
         const SizedBox(height: 12),

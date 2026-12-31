@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,7 @@ import 'camp_time.dart';
 import 'scene/scene_background.dart';
 import 'scene/scene_layer.dart';
 import 'scene/sky.dart';
-import 'scene/terrain.dart';
+import 'scene/tall_scene.dart';
 import 'visitors/visitor.dart';
 import 'visitors/visitor_choice.dart';
 
@@ -27,8 +28,10 @@ class CampScene extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final time = ref.watch(campTimeProvider);
     final look = ref.watch(campLookProvider);
+    // More can be at camp than fit here. The latest to arrive go first.
+    final here = ref.watch(atCampProvider);
     final visitors = placeVisitors(
-      ref.watch(atCampProvider),
+      here.skip(max(0, here.length - maxAtCamp)),
       roof: look.home.roof,
       terrain: look.terrain,
     );
@@ -42,7 +45,11 @@ class CampScene extends ConsumerWidget {
               aspectRatio: sceneWidth / sceneHeight,
               child: _LiveScene(
                 time,
-                terrain: look.terrain,
+                height: sceneHeight,
+                backgroundOf: (sky) => SceneBackground(time, sky: sky),
+                sky: look.terrain.sky,
+                ground: look.terrain.ground,
+                skySound: look.terrain.skySound(time),
                 visitors: visitors,
               ),
             ),
@@ -54,11 +61,67 @@ class CampScene extends ConsumerWidget {
   }
 }
 
+/// A tall scene, as wide as there is room. It stands on the bottom of its box,
+/// so a lower box shows less of the sky, and a higher one more.
+class TallCampScene extends ConsumerWidget {
+  const TallCampScene(this.scene, {super.key});
+
+  final TallScene scene;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final time = ref.watch(campTimeProvider);
+    final look = ref.watch(campLookProvider);
+    return ColoredBox(
+      color: look.terrain.skyColor(time),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.bottomCenter,
+          maxHeight: double.infinity,
+          child: AspectRatio(
+            aspectRatio: sceneWidth / scene.height,
+            child: _LiveScene(
+              time,
+              height: scene.height,
+              backgroundOf: (sky) =>
+                  TallBackground(scene, time, home: look.home, sky: sky),
+              sky: scene.sky,
+              ground: scene.ground,
+              skySound: look.terrain.skySound(time),
+              visitors: placeInTall(
+                ref.watch(atCampProvider),
+                roof: look.home.closeRoof,
+                scene: scene,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LiveScene extends ConsumerStatefulWidget {
-  const _LiveScene(this.time, {required this.terrain, required this.visitors});
+  const _LiveScene(
+    this.time, {
+    required this.height,
+    required this.backgroundOf,
+    required this.sky,
+    required this.ground,
+    required this.skySound,
+    required this.visitors,
+  });
 
   final CampTime time;
-  final Terrain terrain;
+
+  /// In the scene's pixels.
+  final int height;
+
+  /// What stands still, with what moves in the sky somewhere in it.
+  final Widget Function(Widget sky) backgroundOf;
+  final List<SceneLayer> sky;
+  final List<SceneLayer> ground;
+  final SoundEffect skySound;
   final List<VisitorAtSpot> visitors;
 
   @override
@@ -114,7 +177,7 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
 
   void _tapSky(Offset at) {
     if (!_moving) return;
-    ref.read(soundsProvider).play(widget.terrain.skySound(widget.time));
+    ref.read(soundsProvider).play(widget.skySound);
     _taps.sky
       ..removeWhere((tap) => _tick.value - tap.tick > skyTapSteps)
       ..add((tick: _tick.value, x: at.dx.floor(), y: at.dy.floor()));
@@ -127,9 +190,8 @@ class _LiveSceneState extends ConsumerState<_LiveScene> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          SceneBackground(
-            widget.time,
-            sky: RepaintBoundary(
+          widget.backgroundOf(
+            RepaintBoundary(
               child: CustomPaint(painter: _SkyPainter(widget, _tick, _taps)),
             ),
           ),
@@ -194,7 +256,7 @@ abstract class _ScenePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas
       ..clipRect(Offset.zero & size)
-      ..scale(size.width / sceneWidth, size.height / sceneHeight);
+      ..scale(size.width / sceneWidth, size.height / _camp.height);
     final now = SceneMoment(_tick.value, _camp.time, skyTaps: _taps.sky);
     for (final layer in _layers) {
       layer.paint(canvas, now);
@@ -210,7 +272,7 @@ class _SkyPainter extends _ScenePainter {
   _SkyPainter(super._camp, super._tick, super._taps);
 
   @override
-  List<SceneLayer> get _layers => _camp.terrain.sky;
+  List<SceneLayer> get _layers => _camp.sky;
 }
 
 /// In front of the home, with the visitors.
@@ -218,7 +280,7 @@ class _GroundPainter extends _ScenePainter {
   _GroundPainter(super._camp, super._tick, super._taps);
 
   @override
-  List<SceneLayer> get _layers => _camp.terrain.ground;
+  List<SceneLayer> get _layers => _camp.ground;
 
   @override
   void paint(Canvas canvas, Size size) {

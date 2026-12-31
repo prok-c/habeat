@@ -33,6 +33,14 @@ class _CountingStore extends MemoryDocStore {
   }
 }
 
+/// Opens the details of the camp, scrolled down to the visitors.
+Future<void> openCampDetails(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Camp details'));
+  await tester.pumpAndSettle();
+  await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // A Monday.
   final today = DateTime(2027, 1, 4);
@@ -610,8 +618,7 @@ void main() {
     await tester.pumpAndSettle();
     final inScene = find.byKey(const ValueKey('visitor-fox'));
     expect(inScene, findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Owl'), 100);
-    await tester.pumpAndSettle();
+    await openCampDetails(tester);
     expect(find.text('30 days'), findsOneWidget);
 
     await tester.longPress(find.text('Fox'));
@@ -624,7 +631,7 @@ void main() {
     await tester.longPress(find.text('Owl'));
     await tester.pumpAndSettle();
     // The rabbit is still there.
-    expect(find.text('1 of 3 at camp'), findsOneWidget);
+    expect(find.text('1 of 2 at camp'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
@@ -643,8 +650,7 @@ void main() {
     });
     await tester.tap(find.text('Camp'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Squirrel'), 100);
-    await tester.pumpAndSettle();
+    await openCampDetails(tester);
 
     await tester.tap(find.text('Cat'));
     await tester.pumpAndSettle();

@@ -39,23 +39,21 @@ class Squirrel extends Visitor {
     final start = spot.y + 10;
     // Falls faster and faster, bounces once and lies there for a while.
     final fallen = start + step * step;
-    final bounce = switch (step - _fallSteps(start)) {
+    final ground = spot.floor - _acorn.height + 1;
+    final bounce = switch (step - _fallSteps(start, ground)) {
       1 || 3 => 2,
       2 => 3,
       _ => 0,
     };
-    final y = (fallen < _ground ? fallen : _ground) - bounce;
+    final y = (fallen < ground ? fallen : ground) - bounce;
     return Pose(_emptyHanded, spot.x, spot.y, behind: Pose(_acorn, spot.x, y));
   });
 }
 
-/// Where an acorn comes to lie, in the scene's pixels.
-const _ground = 64;
-
-/// The first step at which an acorn from [start] is on the ground.
-int _fallSteps(int start) {
+/// The first step at which an acorn from [start] is on the [ground].
+int _fallSteps(int start, int ground) {
   var step = 0;
-  while (start + step * step < _ground) {
+  while (start + step * step < ground) {
     step++;
   }
   return step;

@@ -45,6 +45,13 @@ its file, list it in `all_visitors.dart` and give it a milestone in
 visitor. `scene/terrain.dart` has the pictures, the moving layers and the perches of a
 place, and the tent is drawn over it by `scene/home.dart`, so others can take their place. `runHabeat` in `lib/main.dart` takes overrides, such as one for `campLookProvider`.
 
+The Camp tab fills the screen with the `TallScene` of the terrain, such as the clearing in
+`scene/tall_scene.dart`. In it every visitor has a place of its own, so a new visitor needs one in
+`places`. `tall_camp.dart` puts the details on a sheet below it. The Routine tab and the
+postcard show the wide scene, with the latest three visitors. A terrain without a tall scene has the
+wide one on the Camp tab too. To see the camp on several phones, run
+`flutter test test/tall_camp_test.dart --dart-define=PICTURES=/tmp/camp`.
+
 A milestone is an amount of a `Feat`: the best streak, or a total such as quests done.
 For a new kind of total, add it to `Feat` and give `computeProgress` the days on which it
 grew. That is all, because records from before the change count too.
