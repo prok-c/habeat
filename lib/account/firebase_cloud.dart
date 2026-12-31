@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -12,6 +14,14 @@ import 'firebase_config.dart';
 class FirebaseCloud implements Cloud {
   FirebaseCloud._(this._project);
 
+  /// Apple wants its own sign-in beside any other, and only iPhones have it
+  /// built in.
+  @override
+  List<SignInWay> get ways => [
+    if (Platform.isIOS) SignInWay.apple,
+    SignInWay.google,
+  ];
+
   static Future<FirebaseCloud> start(FirebaseProject project) async {
     await Firebase.initializeApp(options: project.options);
     return FirebaseCloud._(project).._keepEverything();
@@ -21,7 +31,10 @@ class FirebaseCloud implements Cloud {
 
   /// Set up on first use, so a problem with it can't stop the app from opening.
   late final Future<GoogleSignIn> _google = GoogleSignIn.instance
-      .initialize(serverClientId: _project.googleServerClientId)
+      .initialize(
+        clientId: _project.options.iosClientId,
+        serverClientId: _project.googleServerClientId,
+      )
       .then((_) => GoogleSignIn.instance);
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
@@ -35,13 +48,32 @@ class FirebaseCloud implements Cloud {
 
   @override
   Account? get account => switch (_auth.currentUser) {
-    final user? => Account(uid: user.uid, email: user.email ?? ''),
+    final user? => Account(
+      uid: user.uid,
+      email: user.email ?? '',
+      way: _wayOf(user),
+    ),
     null => null,
   };
 
+  static SignInWay _wayOf(User user) =>
+      user.providerData.every((one) => one.providerId == _apple.providerId)
+      ? SignInWay.apple
+      : SignInWay.google;
+
+  static final _apple = AppleAuthProvider()..addScope('email');
+
+  /// Lets Habeat undo the sign-in at Apple. It works for five minutes.
+  String? _appleCode;
+
   @override
-  Future<Account> signIn() async {
-    await _auth.signInWithCredential(await _askGoogle());
+  Future<Account> signIn(SignInWay way) async {
+    switch (way) {
+      case SignInWay.google:
+        await _auth.signInWithCredential(await _askGoogle());
+      case SignInWay.apple:
+        await _auth.signInWithProvider(_apple);
+    }
     return account!;
   }
 
@@ -59,9 +91,15 @@ class FirebaseCloud implements Cloud {
 
   @override
   Future<void> confirmIdentity() async {
-    final credential = await _askGoogle();
-    // Fails for any other account than the one signed in.
-    await _auth.currentUser!.reauthenticateWithCredential(credential);
+    final user = _auth.currentUser!;
+    // Both fail for any other account than the one signed in.
+    switch (_wayOf(user)) {
+      case SignInWay.google:
+        await user.reauthenticateWithCredential(await _askGoogle());
+      case SignInWay.apple:
+        final confirmed = await user.reauthenticateWithProvider(_apple);
+        _appleCode = confirmed.additionalUserInfo?.authorizationCode;
+    }
   }
 
   @override
@@ -69,9 +107,11 @@ class FirebaseCloud implements Cloud {
     final user = _auth.currentUser!;
     // Records first: without the account nobody could reach them any more.
     await FirestoreDocStore(_db, user.uid).deleteAll();
+    final way = _wayOf(user);
+    if (way == SignInWay.apple) await _revokeApple();
     await user.delete();
     try {
-      await (await _google).disconnect();
+      if (way == SignInWay.google) await (await _google).disconnect();
       await _forgetRecords();
     } on Exception catch (error) {
       // The account is gone, so this can't count as a failure.
@@ -79,10 +119,25 @@ class FirebaseCloud implements Cloud {
     }
   }
 
+  /// Takes Habeat off the list of apps in the person's Apple account, as Apple
+  /// asks of apps that delete accounts.
+  Future<void> _revokeApple() async {
+    final code = _appleCode;
+    _appleCode = null;
+    if (code == null) return;
+    try {
+      await _auth.revokeTokenWithAuthorizationCode(code);
+    } on Exception catch (error) {
+      // It mustn't keep anybody from deleting their account.
+      debugPrint('Revoking the sign-in at Apple failed: $error');
+    }
+  }
+
   @override
   Future<void> signOut() async {
+    final way = account?.way;
     await _auth.signOut();
-    await (await _google).signOut();
+    if (way == SignInWay.google) await (await _google).signOut();
     await _forgetRecords();
   }
 

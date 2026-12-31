@@ -1,7 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart';
 
 import '../core/phone.dart';
 import 'focus_models.dart';
@@ -32,14 +30,15 @@ abstract interface class FocusAlerts {
 /// The two alerts, each with a sound of its own.
 ///
 /// Android fixes a channel's sound when the channel is made. To change one, give
-/// the channel a new id and delete the old one in [NotificationAlerts].
+/// the channel a new id and delete the old one in [AndroidAlerts].
 enum FocusAlertKind {
   focusDone('focus_done', 'Focus over', 'When a focus session is over'),
   breakOver('break_over', 'Break over', 'When a break is over');
 
   const FocusAlertKind(this.id, this.label, this.description);
 
-  /// Names both the channel and the sound in `android/app/src/main/res/raw`.
+  /// Names the channel, and the sound in `android/app/src/main/res/raw` and
+  /// `ios/Runner`.
   final String id;
 
   /// What the phone's settings call it.
@@ -74,12 +73,12 @@ class FocusAlert {
   ].where((alert) => alert.at.isAfter(now)).toList();
 }
 
-/// On Android the [Phone] draws the notifications, and this only asks for the
-/// permissions. Elsewhere there are two plain alerts.
-class NotificationAlerts implements FocusAlerts {
-  NotificationAlerts(this._phone);
+/// The [Phone] draws the notifications and rings by itself, so this only asks
+/// for the permissions.
+class AndroidAlerts implements FocusAlerts {
+  AndroidAlerts(this._phone);
 
-  final Phone? _phone;
+  final Phone _phone;
   final _plugin = FlutterLocalNotificationsPlugin();
   late final Future<void> _ready = _start();
 
@@ -87,38 +86,15 @@ class NotificationAlerts implements FocusAlerts {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_fire'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
       ),
     );
-    if (_phone == null) return;
     // From before the alerts had their own sounds.
     await _android?.deleteNotificationChannel(channelId: 'focus');
     // From before the phone rang by itself: an update may come mid-session.
-    for (final id in _ids) {
+    for (final id in const [1, 2]) {
       await _plugin.cancel(id: id);
     }
   }
-
-  /// The most alerts one timer has: focus over, and break over.
-  static const _ids = [1, 2];
-
-  static NotificationDetails _details(FocusAlertKind kind) =>
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          kind.id,
-          kind.label,
-          channelDescription: kind.description,
-          sound: RawResourceAndroidNotificationSound(kind.id),
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.alarm,
-        ),
-        iOS: const DarwinNotificationDetails(),
-      );
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -140,15 +116,7 @@ class NotificationAlerts implements FocusAlerts {
   @override
   Future<bool> allow() async {
     await _ready;
-    final android = _android;
-    if (android != null) {
-      return await android.requestNotificationsPermission() ?? false;
-    }
-    final ios = _plugin
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >();
-    return await ios?.requestPermissions(alert: true, sound: true) ?? false;
+    return await _android?.requestNotificationsPermission() ?? false;
   }
 
   Future<void> _last = Future.value();
@@ -158,9 +126,7 @@ class NotificationAlerts implements FocusAlerts {
   Future<void> follow(FocusRun? run, {String? quest}) =>
       _last = _last.catchError((_) {}).then((_) async {
         await _ready;
-        final phone = _phone;
-        if (phone == null) return _replace(FocusAlert.of(run, DateTime.now()));
-        await phone.call<void>(
+        await _phone.call<void>(
           'followTimer',
           run == null ? null : {...run.toFields(), 'quest': quest},
         );
@@ -168,45 +134,12 @@ class NotificationAlerts implements FocusAlerts {
 
   @override
   Future<List<FocusTap>> takeTaps() async => [
-    for (final tap in await _phone?.call<List<Object?>>('takeTaps') ?? const [])
+    for (final tap in await _phone.call<List<Object?>>('takeTaps') ?? const [])
       FocusTap.fromFields((tap! as Map).cast()),
   ];
 
   @override
-  Stream<void> get tapped => _phone?.tapped ?? const Stream.empty();
-
-  Future<void> _replace(List<FocusAlert> alerts) async {
-    for (final (index, id) in _ids.indexed) {
-      if (index >= alerts.length) {
-        await _plugin.cancel(id: id);
-        continue;
-      }
-      try {
-        await _schedule(
-          id,
-          alerts[index],
-          AndroidScheduleMode.exactAllowWhileIdle,
-        );
-      } on PlatformException {
-        // Newer phones need the person's permission. Late beats never.
-        await _schedule(
-          id,
-          alerts[index],
-          AndroidScheduleMode.inexactAllowWhileIdle,
-        );
-      }
-    }
-  }
-
-  Future<void> _schedule(int id, FocusAlert alert, AndroidScheduleMode mode) =>
-      _plugin.zonedSchedule(
-        id: id,
-        title: alert.title,
-        body: alert.body,
-        scheduledDate: TZDateTime.from(alert.at, UTC),
-        notificationDetails: _details(alert.kind),
-        androidScheduleMode: mode,
-      );
+  Stream<void> get tapped => _phone.tapped;
 }
 
 final focusAlertsProvider = Provider<FocusAlerts>(

@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../routine/routine_screen.dart';
 import 'account.dart';
 
-/// Signs in with Google and says how it went. Null when it didn't work out.
+/// Signs in and says how it went. Null when it didn't work out.
 Future<SignedIn?> signIn(
   BuildContext context,
-  WidgetRef ref, {
+  WidgetRef ref,
+  SignInWay way, {
   bool isReturning = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -28,7 +29,7 @@ Future<SignedIn?> signIn(
 
   final SignedIn found;
   try {
-    found = await ref.read(accountProvider.notifier).signIn();
+    found = await ref.read(accountProvider.notifier).signIn(way);
   } on Exception catch (error) {
     debugPrint('Signing in failed: $error');
     say(
@@ -59,8 +60,9 @@ Future<SignedIn?> signIn(
 /// Why something with the account failed, to go after the message, or nothing
 /// when it isn't known.
 String reasonOf(Exception error) => switch (error) {
-  FirebaseException(code: 'user-mismatch') =>
-    ' (that was a different Google account)',
+  FirebaseException(code: 'user-mismatch') => ' (that was a different account)',
+  FirebaseException(code: 'account-exists-with-different-credential') =>
+    ' (this email already has a camp, signed in the other way)',
   FirebaseException(:final code) => ' ($code)',
   GoogleStopped(reason: final reason?) => ' (Google: $reason)',
   TimeoutException() => ' (no answer from the cloud)',

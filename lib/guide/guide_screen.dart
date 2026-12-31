@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../account/account.dart';
 import '../account/sign_in.dart';
+import '../account/sign_in_button.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../routine/routine_screen.dart';
@@ -57,8 +58,10 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
 
   /// People with a camp get it back and skip the rest.
   Future<void> _signIn() async {
+    final way = await pickSignInWay(context, ref.read(cloudProvider)!.ways);
+    if (way == null || !mounted) return;
     setState(() => _busy = true);
-    final found = await signIn(context, ref, isReturning: true);
+    final found = await signIn(context, ref, way, isReturning: true);
     if (!mounted) return;
     setState(() {
       _busy = false;

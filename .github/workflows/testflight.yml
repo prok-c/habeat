@@ -1,0 +1,64 @@
+name: TestFlight
+
+# Sends the iPhone app to Apple's TestFlight. Nobody gets it in the App Store
+# until a version is submitted and released in App Store Connect.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      # Apple signs the app on its own servers, so this key is all it takes.
+      - name: Unpack Apple's key
+        env:
+          KEY: ${{ secrets.APPLE_KEY }}
+        run: |
+          for name in KEY KEY_ID ISSUER_ID TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add the secret APPLE_$name first. See docs/development.md."
+              exit 1
+            fi
+          done
+          (umask 077 && printf '%s\n' "$KEY" > "$RUNNER_TEMP/apple.p8")
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: tool/build_iphone.sh ${{ github.run_number }}
+      - name: Sign it and send it
+        run: |
+          options=$RUNNER_TEMP/options.plist
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/apple.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+          echo "Build $GITHUB_RUN_NUMBER is on its way to TestFlight." >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/apple.p8"

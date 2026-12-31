@@ -61,7 +61,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _opened = ref.read(phoneProvider)?.opened.listen((_) => _goToPlace());
+    _opened = ref.read(placesProvider)?.opened.listen((_) => _goToPlace());
     ref.listenManual(focusKeeperProvider, (_, _) {});
     ref.listenManual(backgroundKeeperProvider, (_, _) {});
     ref.listenManual(reminderKeeperProvider, (_, _) {});
@@ -83,7 +83,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Goes where a notification that was tapped leads.
   Future<void> _goToPlace() async {
-    final place = await ref.read(phoneProvider)?.takePlace();
+    final place = await ref.read(placesProvider)?.takePlace();
     if (!mounted || place == null) return;
     Navigator.popUntil(context, (route) => route.isFirst);
     setState(

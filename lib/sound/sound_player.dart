@@ -56,7 +56,6 @@ class PhoneSoundPlayer implements SoundPlayer {
       usageType: AndroidUsageType.media,
       audioFocus: AndroidAudioFocus.none,
     ),
-    iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
   /// One for each effect, loaded when it is first heard.
@@ -85,6 +84,15 @@ class PhoneSoundPlayer implements SoundPlayer {
     }
   }
 
+  /// Called before a background sound plays, and after it stops.
+  @protected
+  Future<void> prepare({required bool hasBackground}) async {
+    if (!hasBackground || _background != null) return;
+    // Takes turns with other apps, and stops for a call.
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+  }
+
   gapless.AudioPlayer? _background;
   Track? _track;
   Future<void> _last = Future.value();
@@ -104,8 +112,10 @@ class PhoneSoundPlayer implements SoundPlayer {
   Future<void> _setBackground(Track? track, double loudness) async {
     if (track == null) {
       await _background?.pause();
+      await prepare(hasBackground: false);
       return;
     }
+    await prepare(hasBackground: true);
     final player = _background ??= await _makeBackground();
     await player.setVolume(loudness);
     if (track != _track) {
@@ -124,9 +134,6 @@ class PhoneSoundPlayer implements SoundPlayer {
   /// Unlike the player for effects, this one starts over without a gap, which
   /// would stand out in a steady sound.
   static Future<gapless.AudioPlayer> _makeBackground() async {
-    // Takes turns with other apps, and stops for a call.
-    final session = await AudioSession.instance;
-    await session.configure(const AudioSessionConfiguration.music());
     try {
       // It keeps copies by name, which would outlive a sound that an update
       // changed.
