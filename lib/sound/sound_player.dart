@@ -48,12 +48,12 @@ class SilentPlayer implements SoundPlayer {
 
 /// Sound is an extra, so when it fails the app carries on without it.
 class PhoneSoundPlayer implements SoundPlayer {
-  /// Effects count as the phone's own sounds. They are quiet when it is on
-  /// silent, and leave music from other apps playing.
+  /// Effects follow the phone's media volume, also when it is on silent, and
+  /// leave music from other apps playing.
   static final _effectContext = AudioContext(
     android: const AudioContextAndroid(
       contentType: AndroidContentType.sonification,
-      usageType: AndroidUsageType.assistanceSonification,
+      usageType: AndroidUsageType.media,
       audioFocus: AndroidAudioFocus.none,
     ),
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
