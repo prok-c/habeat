@@ -57,10 +57,10 @@ class _StartFreshDialogState extends ConsumerState<_StartFreshDialog> {
       children: [
         Text(
           widget.isSignedIn
-              ? 'This deletes all your logs, routines, streaks and XP, online '
-                    'and on this phone. You stay signed in.'
-              : 'This deletes all your logs, routines, streaks and XP from '
-                    'this phone.',
+              ? 'This deletes all your logs, routines, tasks, streaks and XP, '
+                    'online and on this phone. You stay signed in.'
+              : 'This deletes all your logs, routines, tasks, streaks and XP '
+                    'from this phone.',
         ),
         const SizedBox(height: 14),
         const Text(

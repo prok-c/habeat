@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/doc_store.dart';
 import '../focus/focus_models.dart';
 import '../logs/log_models.dart';
+import '../tasks/task_models.dart';
 
 /// What was in a file that somebody wants to import.
 class ImportFile {
@@ -97,11 +98,7 @@ Map<String, Fields> moveTestData(
   DateTime testDay,
   DateTime today,
 ) {
-  final shift = DateTime.utc(
-    today.year,
-    today.month,
-    today.day,
-  ).difference(DateTime.utc(testDay.year, testDay.month, testDay.day)).inDays;
+  final shift = daysBetween(testDay, today);
   DateTime move(String date) => addDays(DateTime.parse(date), shift);
   String logId(String id, int year) =>
       '${id.replaceFirst(RegExp(r'-\d{4}$'), '')}-$year';
@@ -131,6 +128,13 @@ Map<String, Fields> moveTestData(
         };
       case [final collection && ('routineDays' || 'focusDays'), final date]:
         moved['$collection/${dateKey(move(date))}'] = fields;
+      case ['tasks', _]:
+        final doneOn = fields['doneOn'] as String?;
+        moved[path] = {
+          ...fields,
+          'day': dateKey(move(fields['day']! as String)),
+          if (doneOn != null) 'doneOn': dateKey(move(doneOn)),
+        };
       default:
         moved[path] = fields;
     }
@@ -157,7 +161,17 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
     'tags': (value) => value == null || _isTexts(value, most: 10),
     'updatedAt': (value) => value == null || value is String,
   },
-  ['activities', final id] when _isId(id) => {'name': _isName},
+  ['activities', final id] when _isId(id) => {
+    'name': _isName,
+    'remindAt': _isTime,
+    // Other times by weekday, where null is no reminder.
+    'remindOn': (value) =>
+        value == null ||
+        value is Map &&
+            value.entries.every(
+              (day) => _weekday.hasMatch('${day.key}') && _isTime(day.value),
+            ),
+  },
   ['routines', final date] when _isDate(date) => {
     'days': (value) =>
         value is Map &&
@@ -169,6 +183,14 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
     'done': (value) =>
         value is Map &&
         value.entries.every((tick) => _isId(tick.key) && tick.value is bool),
+  },
+  ['tasks', final id] when _isId(id) => {
+    'name': _isName,
+    'level': TaskLevel.values.asNameMap().containsKey,
+    'day': _isDate,
+    'remindAt': _isTime,
+    'position': (value) => value is int,
+    'doneOn': (value) => value == null || _isDate(value),
   },
   ['focusDays', final date] when _isDate(date) => {
     'sessions': (value) =>
@@ -203,6 +225,7 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
 final _id = RegExp(r'^(?!__)[A-Za-z0-9_-]{1,100}$');
 final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 final _color = RegExp(r'^[0-9A-Fa-f]{6}$');
+final _time = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
 final _weekday = RegExp(r'^[1-7]$');
 
 bool _isId(Object? value) => value is String && _id.hasMatch(value);
@@ -212,6 +235,9 @@ bool _isDate(Object? value) =>
     value is String &&
     _date.hasMatch(value) &&
     dateKey(DateTime.parse(value)) == value;
+
+bool _isTime(Object? value) =>
+    value == null || value is String && _time.hasMatch(value);
 
 bool _isName(Object? value) => value is String && value.length <= 100;
 

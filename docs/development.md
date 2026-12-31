@@ -16,7 +16,7 @@ flutter run --flavor uat
 
 | Folder | Holds |
 | --- | --- |
-| `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
+| `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/tasks`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
 | `lib/game` | The rules for score and streaks |
 | `lib/analytics` | The graphs, opened from the profile page and the end of the Routine and Logs tabs. `analytics.dart` holds the sums, `charts.dart` the drawing |
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
@@ -48,6 +48,9 @@ place, and the tent is drawn over it by `scene/home.dart`, so others can take th
 A milestone is an amount of a `Feat`: the best streak, or a total such as quests done.
 For a new kind of total, add it to `Feat` and give `computeProgress` the days on which it
 grew. That is all, because records from before the change count too.
+
+A task (`lib/tasks`) is something to do once, so it isn't part of the routine and never touches
+the fire. It earns XP by its `TaskLevel` and counts as a quest for the animals.
 
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.

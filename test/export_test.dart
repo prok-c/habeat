@@ -14,6 +14,8 @@ void main() {
       'routineDays/2027-01-04': {
         'done': {'gym': true, 'old': true, 'skipped': false},
       },
+      'tasks/a': {'name': 'Renew passport', 'doneOn': '2027-01-05'},
+      'tasks/b': {'name': 'Still open', 'doneOn': null},
       'focusDays/2027-01-04': {
         'sessions': {
           '1': {'minutes': 25, 'activityId': null},
@@ -29,12 +31,13 @@ void main() {
       '2027-01-05,"Mood, 2027",7,,"Said ""hi""\nпривет"\r\n',
     );
     final routine = files['habeat-routine.csv']!.trim().split('\r\n');
-    expect(routine, hasLength(5));
+    expect(routine, hasLength(6));
     expect(
       routine,
       containsAll([
         '2027-01-04,Gym,Done,',
         '2027-01-04,Removed activity,Done,',
+        '2027-01-05,Renew passport,Task,',
         '2027-01-04,,Focus,25',
         '2027-01-04,Gym,Focus,50',
       ]),

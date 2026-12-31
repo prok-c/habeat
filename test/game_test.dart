@@ -3,6 +3,7 @@ import 'package:habeat/core/dates.dart';
 import 'package:habeat/focus/focus_models.dart';
 import 'package:habeat/game/progress.dart';
 import 'package:habeat/routine/routine_models.dart';
+import 'package:habeat/tasks/task_models.dart';
 
 void main() {
   final start = DateTime(2027, 1, 4); // A Monday.
@@ -39,6 +40,35 @@ void main() {
     expect(at(299).level, 2);
     expect(at(300).level, 3);
     expect((at(350).xpInLevel, at(350).xpForNextLevel), (50, 300));
+  });
+
+  test('tasks earn XP by level and count as quests, but leave the fire', () {
+    final progress = computeProgress(
+      routines: [everyDay],
+      done: {
+        dateKey(addDays(start, 1)): {'a'},
+      },
+      loggedDays: 0,
+      today: addDays(start, 2),
+      tasks: [
+        for (final level in TaskLevel.values)
+          Task(
+            id: level.name,
+            name: '',
+            level: level,
+            day: '',
+            doneOn: dateKey(start),
+          ),
+        const Task(id: 'open', name: '', day: '', level: TaskLevel.hard),
+      ],
+    );
+    expect(progress.xp, 10 + 5 + 10 + 20);
+    expect(progress.fire.current, 1);
+    expect(progress.fedToday, isFalse);
+    expect(progress.feats[Feat.quests], [
+      for (var i = 0; i < 3; i++) dateKey(start),
+      dateKey(addDays(start, 1)),
+    ]);
   });
 
   test('ticks earn 10 XP and logged days 5, with or without a routine', () {

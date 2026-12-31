@@ -70,6 +70,9 @@ class _RecapCard extends StatelessWidget {
               ),
             ],
           ),
+          if (records.tasksDone(month.span).length case final count
+              when count > 0)
+            TasksCard(count, month),
           TileRow(
             children: [
               FigureTile(

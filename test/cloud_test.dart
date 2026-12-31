@@ -62,6 +62,7 @@ void main() {
       'routineDays/2027-01-04': {
         'done': {'gym': true},
       },
+      'tasks/passport': {'name': 'Renew passport'},
       'focusDays/2027-01-04': {'sessions': <String, Object?>{}},
       'profile/score': {'deletedDays': 2},
       'timer/current': {'startedAt': 1},

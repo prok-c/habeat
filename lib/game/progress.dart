@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 
 import '../core/dates.dart';
 import '../routine/routine_models.dart';
+import '../tasks/task_models.dart';
 
 const xpPerActivity = 10;
 const xpPerLoggedDay = 5;
@@ -15,7 +16,7 @@ enum Feat {
   /// The length of the best fire.
   streak('days'),
 
-  /// All quests ever done.
+  /// All quests and tasks ever done.
   quests('quests');
 
   const Feat(this.unit);
@@ -121,14 +122,21 @@ Progress computeProgress({
   required int loggedDays,
   required DateTime today,
   int focusXp = 0,
+  List<Task> tasks = const [],
 }) {
   final ticks = done.values.fold(0, (sum, ids) => sum + ids.length);
-  final xp = ticks * xpPerActivity + loggedDays * xpPerLoggedDay + focusXp;
+  final doneTasks = tasks.where((task) => task.isDone);
+  final xp =
+      ticks * xpPerActivity +
+      loggedDays * xpPerLoggedDay +
+      doneTasks.fold<int>(0, (sum, task) => sum + task.level.xp) +
+      focusXp;
   final sorted = [...routines]..sort((a, b) => a.start.compareTo(b.start));
   final questDays = [
-    for (final day in done.keys.sorted())
-      for (var i = 0; i < done[day]!.length; i++) day,
-  ];
+    for (final MapEntry(key: day, value: ids) in done.entries)
+      for (var i = 0; i < ids.length; i++) day,
+    for (final task in doneTasks) task.doneOn!,
+  ]..sort();
   if (sorted.isEmpty) {
     return Progress(xp: xp, feats: {Feat.quests: questDays});
   }

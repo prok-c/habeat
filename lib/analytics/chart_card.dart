@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/pixel.dart';
 import '../core/theme.dart';
+import 'analytics.dart';
 
 /// A panel with a graph, and one line that says what it shows.
 class ChartCard extends StatelessWidget {
@@ -231,6 +232,22 @@ class FigureTile extends StatelessWidget {
 }
 
 /// Tiles side by side, all as tall as the tallest.
+/// How many one-time tasks were finished in a [period], and nothing more.
+class TasksCard extends StatelessWidget {
+  const TasksCard(this.count, this.period, {super.key});
+
+  final int count;
+  final Period period;
+
+  @override
+  Widget build(BuildContext context) => ChartCard(
+    title: 'One-time tasks',
+    finding:
+        'You finished ${count == 1 ? '1 task' : '$count tasks'} in this '
+        '${period.kind.name}.',
+  );
+}
+
 class TileRow extends StatelessWidget {
   const TileRow({super.key, required this.children});
 

@@ -29,7 +29,11 @@ void main() {
       'updatedAt': '2027-01-04T09:00:00Z',
     },
     'logs/a/days/2027-01-05': {'score': null},
-    'activities/gym': {'name': 'Gym'},
+    'activities/gym': {
+      'name': 'Gym',
+      'remindAt': '09:00',
+      'remindOn': {'6': '10:30', '7': null},
+    },
     'routines/2027-01-04': {
       'days': {
         '1': ['gym'],
@@ -38,6 +42,14 @@ void main() {
     },
     'routineDays/2027-01-04': {
       'done': {'gym': true},
+    },
+    'tasks/passport': {
+      'name': 'Renew passport',
+      'level': 'hard',
+      'day': '2027-01-03',
+      'remindAt': '18:30',
+      'position': 1,
+      'doneOn': '2027-01-04',
     },
     'focusDays/2027-01-04': {
       'sessions': {
@@ -97,6 +109,19 @@ void main() {
           'days': {'monday': <String>[]},
         },
         'routines/2027-01-05': <String, Object?>{},
+        'tasks/a': {
+          'name': 'Odd level',
+          'level': 'epic',
+          'day': '2027-01-04',
+          'position': 1,
+        },
+        'tasks/b': {
+          'name': 'Odd day',
+          'level': 'easy',
+          'day': '2027-01-04',
+          'position': 1,
+          'doneOn': 'today',
+        },
         'focusDays/2027-01-04': {
           'sessions': {
             '1': {'minutes': '25'},
@@ -148,7 +173,10 @@ void main() {
     test('adding keeps what is there and fills in the rest', () {
       final added = fillIn(mine, everything);
       expect(added.keys, everything.keys);
-      expect(added['activities/gym'], {'name': 'My gym'});
+      expect(added['activities/gym'], {
+        ...everything['activities/gym']!,
+        'name': 'My gym',
+      });
       expect(added['routineDays/2027-01-04'], {
         'done': {'gym': false, 'old': true},
       });
@@ -237,6 +265,21 @@ void main() {
         expect(read.leftOut, 0, reason: name);
         expect(read.records, testRecords(person), reason: name);
       }
+    });
+
+    test('a task moves along with its days', () {
+      final moved = moveTestData(
+        {
+          'tasks/a': {'day': '2027-01-03', 'doneOn': '2027-01-04'},
+          'tasks/b': {'day': '2027-01-04', 'doneOn': null},
+        },
+        DateTime(2027, 1, 4),
+        DateTime(2027, 2, 1),
+      );
+      expect(moved, {
+        'tasks/a': {'day': '2027-01-31', 'doneOn': '2027-02-01'},
+        'tasks/b': {'day': '2027-02-01', 'doneOn': null},
+      });
     });
 
     test('streaks are right whatever day a file is opened', () async {

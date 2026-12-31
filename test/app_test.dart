@@ -253,6 +253,105 @@ void main() {
     expect(find.byTooltip('Add a quest'), findsNothing);
   });
 
+  testWidgets('a task is added, changed, done and opened again', (
+    tester,
+  ) async {
+    final store = await open(tester);
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Fields task() => store.docs.entries
+        .singleWhere((doc) => doc.key.startsWith('tasks/'))
+        .value;
+
+    await tap(find.byTooltip('Add a quest'));
+    await tester.enterText(find.byType(TextField), ' Renew passport ');
+    // Switching keeps what was typed.
+    await tap(find.text('Just once'));
+    await tap(find.text('Add'));
+    expect(find.text('0 of 1'), findsOne);
+    expect(task(), containsPair('name', 'Renew passport'));
+    expect(task(), containsPair('level', 'medium'));
+    expect(task(), containsPair('day', '2027-01-04'));
+    expect(find.textContaining('! +'), findsNothing);
+
+    await tap(find.byTooltip('Change Renew passport'));
+    await tap(find.text('Hard'));
+    await tap(find.text('Save'));
+    expect(find.text('+20'), findsOne);
+
+    await tap(find.text('Renew passport'));
+    expect(task()['doneOn'], '2027-01-04');
+    expect(find.text('20/100 XP'), findsOne);
+    expect(find.byTooltip('Change Renew passport'), findsNothing);
+
+    // It belongs to the day on which it was done.
+    await tap(find.byTooltip('Previous day'));
+    expect(find.text('Renew passport'), findsNothing);
+    await tap(find.byTooltip('Next day'));
+
+    await tap(find.text('Renew passport'));
+    expect(task()['doneOn'], isNull);
+    expect(find.text('0/100 XP'), findsOne);
+
+    await tap(find.byTooltip('Change Renew passport'));
+    await tap(find.text('Delete'));
+    expect(store.docs.keys.where((path) => path.startsWith('tasks/')), isEmpty);
+    expect(find.text('Renew passport'), findsNothing);
+  });
+
+  testWidgets('an open task stays, a done one stays on its day', (
+    tester,
+  ) async {
+    await open(tester, {
+      'tasks/a': {
+        'name': 'Taxes',
+        'level': 'hard',
+        'day': '2027-01-02',
+        'position': 1,
+      },
+      'tasks/b': {
+        'name': 'Gift',
+        'level': 'easy',
+        'position': 2,
+        'doneOn': '2027-01-03',
+      },
+    });
+    expect(find.text('Taxes'), findsOne);
+    expect(find.text('! +2 days'), findsOne);
+    expect(find.text('Gift'), findsNothing);
+    await tester.ensureVisible(find.byTooltip('Previous day'));
+    await tester.tap(find.byTooltip('Previous day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taxes'), findsNothing);
+    expect(find.text('Gift'), findsOne);
+    expect(find.text('1 of 1'), findsOne);
+  });
+
+  testWidgets('the task window fits large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, {
+      'tasks/a': {'name': 'Taxes', 'level': 'hard', 'position': 1},
+    });
+    await tester.ensureVisible(find.byTooltip('Change Taxes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Change Taxes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Add a quest'));
+    await tester.tap(find.byTooltip('Add a quest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Just once'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hard'), findsOne);
+  });
+
   testWidgets('a log with only a score counts as filled in', (tester) async {
     await open(tester, {
       ...study,

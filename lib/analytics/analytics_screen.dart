@@ -66,6 +66,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               : () => setState(() => _picked = period.next),
         ),
         ..._quests(records, period),
+        if (records.tasksDone(period.span).length case final count
+            when count > 0)
+          TasksCard(count, period),
         for (final (index, series) in records.series.indexed)
           if (series.years.contains(period.start.year) ||
               series.years.contains(period.end.year))
