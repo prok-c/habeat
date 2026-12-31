@@ -50,6 +50,20 @@ class FakeCloud implements Cloud {
       FirestoreDocStore(db, account.uid);
 
   @override
+  Future<Map<String, Fields>> download(Account account) async {
+    if (silent) await Completer<void>().future;
+    if (offline) throw Exception('No connection');
+    return storeOf(account).download();
+  }
+
+  @override
+  Future<bool> hasRecords(Account account) async {
+    if (silent) await Completer<void>().future;
+    if (offline) throw Exception('No connection');
+    return storeOf(account).hasRecords();
+  }
+
+  @override
   Future<void> upload(Account account, Map<String, Fields> docs) async {
     if (silent) await Completer<void>().future;
     if (offline) throw Exception('No connection');

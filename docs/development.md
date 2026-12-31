@@ -65,6 +65,13 @@ file is ever damaged.
 Signing in moves the records to Firestore, under that person's own user ID.
 Firestore keeps its own copy on the phone, so the app still works offline.
 
+What is on the phone is always added to what is in the account (`lib/account/combine.dart`).
+The same quest or log made in both places becomes one, by its name. From that day on each
+weekday has the quests of both. A new kind of record that names a quest by its id has to be
+handled there too. Habeat UAT has no accounts, so only the tests and the real app show this.
+
+**Start fresh** deletes every record and keeps the account.
+
 Deleting an account first deletes the records, collection by collection, and then the
 account. A new collection has to be added to the list in `firestore_doc_store.dart`, or
 it is left out of deleting and exporting.

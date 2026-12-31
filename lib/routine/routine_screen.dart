@@ -5,12 +5,16 @@ import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import 'add_activity.dart';
 import 'routine_models.dart';
 import 'routine_repository.dart';
 
 /// The weekly plan, opened from the Routine tab. A change applies from today, and past days keep theirs.
 class RoutineScreen extends ConsumerWidget {
-  const RoutineScreen({super.key});
+  const RoutineScreen({super.key, this.isGuided = false});
+
+  /// Whether it is the last part of the guide. Then the way out is forward.
+  final bool isGuided;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +31,11 @@ class RoutineScreen extends ConsumerWidget {
         .setWeekday(routine, today, weekday, ids);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Weekly routine')),
+      appBar: AppBar(
+        title: const Text('Weekly routine'),
+        automaticallyImplyLeading: !isGuided,
+      ),
+      bottomNavigationBar: isGuided ? const _GoToCamp() : null,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
@@ -62,7 +70,7 @@ class RoutineScreen extends ConsumerWidget {
                             tooltip: 'Add to ${weekdayNames[weekday - 1]}',
                             onPressed: () => showDialog<void>(
                               context: context,
-                              builder: (_) => _AddActivity(weekday: weekday),
+                              builder: (_) => AddActivity(weekday: weekday),
                             ),
                             icon: const PixelIcon('add'),
                           ),
@@ -99,94 +107,24 @@ class RoutineScreen extends ConsumerWidget {
   }
 }
 
-class _AddActivity extends ConsumerStatefulWidget {
-  const _AddActivity({required this.weekday});
-
-  final int weekday;
+class _GoToCamp extends StatelessWidget {
+  const _GoToCamp();
 
   @override
-  ConsumerState<_AddActivity> createState() => _AddActivityState();
-}
-
-class _AddActivityState extends ConsumerState<_AddActivity> {
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add(String name) async {
-    name = name.trim();
-    if (name.isEmpty) return;
-    Navigator.pop(context);
-    final repository = ref.read(routineRepositoryProvider);
-    final today = ref.read(todayProvider);
-    final activities = ref.read(activitiesProvider).value ?? const {};
-    final routine = routineOn(ref.read(routinesProvider).value ?? [], today);
-    final id =
-        activities.values
-            .where((a) => a.name.toLowerCase() == name.toLowerCase())
-            .firstOrNull
-            ?.id ??
-        await repository.createActivity(name);
-    final planned = routine.on(widget.weekday);
-    if (planned.contains(id)) return;
-    await repository.setWeekday(routine, today, widget.weekday, [
-      ...planned,
-      id,
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final activities = ref.watch(activitiesProvider).value ?? const {};
-    final routine = routineOn(
-      ref.watch(routinesProvider).value ?? [],
-      ref.watch(todayProvider),
-    );
-    final others =
-        activities.values
-            .where((a) => !routine.on(widget.weekday).contains(a.id))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name));
-    return AlertDialog(
-      title: Text(weekdayNames[widget.weekday - 1]),
-      scrollable: true,
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            maxLength: maxActivityLength,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'New activity'),
-            onSubmitted: _add,
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final activity in others)
-                ActionChip(
-                  label: Text(activity.name),
-                  onPressed: () => _add(activity.name),
-                ),
-            ],
-          ),
-        ],
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Align(
+        alignment: Alignment.centerRight,
+        heightFactor: 1,
+        child: FilledButton.icon(
+          onPressed: () =>
+              Navigator.popUntil(context, (route) => route.isFirst),
+          iconAlignment: IconAlignment.end,
+          icon: const PixelIcon('next', size: 18, color: AppColors.background),
+          label: const Text('Go to camp'),
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => _add(_name.text),
-          child: const Text('Add'),
-        ),
-      ],
-    );
-  }
+    ),
+  );
 }

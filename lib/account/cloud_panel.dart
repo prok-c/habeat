@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +5,11 @@ import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../data/trial.dart';
 import 'account.dart';
+import 'sign_in.dart';
+import 'start_fresh.dart';
 
-/// Signing in and out. Empty when there is no [Cloud], and during a test,
-/// which the cloud has no part in.
+/// Signing in and out, and starting over. Only the last when there is no
+/// [Cloud], and empty during a test, which has records of its own.
 class CloudPanel extends ConsumerStatefulWidget {
   const CloudPanel({super.key});
 
@@ -28,17 +27,9 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       await action();
     } on Exception catch (error) {
       debugPrint('$failed $error');
-      final reason = switch (error) {
-        FirebaseException(code: 'user-mismatch') =>
-          ' (that was a different Google account)',
-        FirebaseException(:final code) => ' ($code)',
-        GoogleStopped(reason: final reason?) => ' (Google: $reason)',
-        TimeoutException() => ' (no answer from the cloud)',
-        _ => '',
-      };
       messenger
         ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text('$failed$reason')));
+        ..showSnackBar(SnackBar(content: Text('$failed${reasonOf(error)}')));
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -109,10 +100,40 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       );
   }
 
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    await signIn(context, ref);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _startFresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await startFresh(context, ref)) return;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(content: Text('All clear. Your camp starts fresh.')),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(cloudProvider) == null || ref.watch(trialProvider) != null) {
-      return const SizedBox.shrink();
+    if (ref.watch(trialProvider) != null) return const SizedBox.shrink();
+    final startFresh = TextButton(
+      onPressed: _busy
+          ? null
+          : () => _run(
+              _startFresh,
+              "Couldn't finish starting fresh. Check your connection and try "
+              'again.',
+            ),
+      child: const Text('Start fresh'),
+    );
+    if (ref.watch(cloudProvider) == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: startFresh,
+      );
     }
     final account = ref.watch(accountProvider);
     return Column(
@@ -130,10 +151,7 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
           onPressed: _busy
               ? null
               : () => account == null
-                    ? _run(
-                        ref.read(accountProvider.notifier).signIn,
-                        "Couldn't sign in. Everything is still on this phone.",
-                      )
+                    ? _signIn()
                     : _run(_signOut, "Couldn't sign out. Please try again."),
           child: Text(
             _busy
@@ -143,14 +161,25 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
                 : 'Sign out',
           ),
         ),
-        if (account != null && !_busy)
-          TextButton(
-            onPressed: () => _run(
-              _deleteAccount,
-              "Couldn't finish deleting your account. Please try again.",
-            ),
-            child: const Text('Delete account'),
-          ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          children: [
+            startFresh,
+            if (account != null)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                onPressed: _busy
+                    ? null
+                    : () => _run(
+                        _deleteAccount,
+                        "Couldn't finish deleting your account. Please try "
+                        'again.',
+                      ),
+                child: const Text('Delete account'),
+              ),
+          ],
+        ),
       ],
     );
   }

@@ -121,7 +121,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (!isNew) return;
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
+      MaterialPageRoute<void>(builder: (_) => const GuideScreen(isNew: true)),
     );
   }
 

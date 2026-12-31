@@ -44,12 +44,24 @@ class RoutineRepository {
     DateTime today,
     int weekday,
     List<String> activityIds,
-  ) => _store.merge('routines/${dateKey(today)}', {
-    'days': {
-      for (var day = 1; day <= 7; day++)
-        '$day': day == weekday ? activityIds : current.on(day),
-    },
-  });
+  ) => _setDays(today, (day) => day == weekday ? activityIds : current.on(day));
+
+  /// Adds an activity to some weekdays, from [today] on.
+  Future<void> addTo(
+    Routine current,
+    DateTime today,
+    Set<int> weekdays,
+    String activityId,
+  ) => _setDays(
+    today,
+    (day) =>
+        {...current.on(day), if (weekdays.contains(day)) activityId}.toList(),
+  );
+
+  Future<void> _setDays(DateTime today, List<String> Function(int) on) =>
+      _store.merge('routines/${dateKey(today)}', {
+        'days': {for (var day = 1; day <= 7; day++) '$day': on(day)},
+      });
 
   Future<void> setDone(DateTime day, String activityId, bool done) =>
       _store.merge('routineDays/${dateKey(day)}', {

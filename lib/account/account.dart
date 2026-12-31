@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/today.dart';
 import '../data/doc_store.dart';
+import 'combine.dart';
 
 class Account {
   const Account({required this.uid, required this.email});
@@ -48,12 +50,27 @@ abstract interface class Cloud {
 
   DocStore storeOf(Account account);
 
+  /// Every record in the account, by path. Fails without a connection.
+  Future<Map<String, Fields>> download(Account account);
+
+  /// Whether the account has any records. Fails without a connection.
+  Future<bool> hasRecords(Account account);
+
   /// Adds records to the account and waits until they arrive.
   Future<void> upload(Account account, Map<String, Fields> docs);
 }
 
+/// What signing in found.
+typedef SignedIn = ({
+  /// Whether the account already had records.
+  bool hadCamp,
+
+  /// Whether a routine on this phone and one in the account became one.
+  bool combinedRoutines,
+});
+
 /// How long signing in waits for the cloud, which itself would wait forever.
-const uploadWait = Duration(seconds: 20);
+const signInWait = Duration(seconds: 30);
 
 /// How long deleting an account waits. It has more to do.
 const deleteWait = Duration(minutes: 1);
@@ -83,7 +100,7 @@ class AccountKeeper extends Notifier<Account?> {
     final local = ref.read(localStoreProvider);
     if (local.docs.isEmpty) return;
     try {
-      await _cloud.upload(account, {...local.docs});
+      await _moveUp(account, {...local.docs});
       if (ref.mounted && state?.uid == account.uid) await local.clear();
     } on Object catch (error) {
       // They stay on the phone, for the next time the app opens.
@@ -91,17 +108,40 @@ class AccountKeeper extends Notifier<Account?> {
     }
   }
 
-  Future<void> signIn() async {
+  Future<SignedIn> _moveUp(Account account, Map<String, Fields> phone) async {
+    final today = ref.read(todayProvider);
+    final cloud = await _cloud.download(account);
+    await _cloud.upload(
+      account,
+      combineRecords(cloud: cloud, phone: phone, today: today),
+    );
+    return (
+      hadCamp: cloud.isNotEmpty,
+      combinedRoutines: haveTwoRoutines(cloud, phone, today),
+    );
+  }
+
+  /// Adds what is on this phone to what is in the account.
+  Future<SignedIn> signIn() async {
     final local = ref.read(localStoreProvider);
     final account = await _cloud.signIn();
+    final SignedIn found;
     try {
-      await _cloud.upload(account, {...local.docs}).timeout(uploadWait);
+      // With nothing to add there is no need to wait for every record.
+      found =
+          await (local.docs.isEmpty
+                  ? _cloud
+                        .hasRecords(account)
+                        .then((has) => (hadCamp: has, combinedRoutines: false))
+                  : _moveUp(account, {...local.docs}))
+              .timeout(signInWait);
     } on Object {
       await _cloud.signOut();
       rethrow;
     }
     await local.clear();
     state = account;
+    return found;
   }
 
   Future<void> signOut() async {
