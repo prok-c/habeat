@@ -117,8 +117,12 @@ card at its time (`ReminderNotice.kt`), so a new kind of card needs no Kotlin un
 wants a new color. Every change in the app makes a new plan, and so does opening it.
 The plan keeps today's earlier cards, so that one whose alarm is late isn't lost.
 
-If the app isn't opened, the reminders go quiet after a week, with a last welcome
-after two. Their settings stay on the phone and aren't synced.
+A quest or task with a time of its own (`remindAt`, and `remindOn` for single weekdays) gets a
+card of the kind `at540`, after the minute of the day, so that each time has its own notification.
+They are kept with the records and so are synced, and come for four weeks without opening the app.
+
+If the app isn't opened, the daily reminders go quiet after a week, with a last welcome
+after two. The settings of the daily ones stay on the phone and aren't synced.
 
 ## Streak widget
 

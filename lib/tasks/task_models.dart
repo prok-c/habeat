@@ -25,6 +25,7 @@ class Task {
     required this.name,
     this.level = TaskLevel.medium,
     required this.day,
+    this.remindMinute,
     this.position = 0,
     this.doneOn,
   });
@@ -35,6 +36,7 @@ class Task {
       level =
           TaskLevel.values.asNameMap()[doc.fields['level']] ?? TaskLevel.medium,
       day = doc.fields['day'] as String? ?? '',
+      remindMinute = minuteOf(doc.fields['remindAt']),
       position = doc.fields['position'] as int? ?? 0,
       doneOn = doc.fields['doneOn'] as String?;
 
@@ -44,6 +46,9 @@ class Task {
 
   /// Date key of the day it was meant for.
   final String day;
+
+  /// When to be reminded on [day], in minutes after midnight, or null.
+  final int? remindMinute;
   final int position;
 
   /// Date key of the day it was done, or null while it is still open.

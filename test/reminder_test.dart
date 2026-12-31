@@ -18,6 +18,7 @@ import 'package:habeat/reminders/reminder_phone.dart';
 import 'package:habeat/reminders/reminder_plan.dart';
 import 'package:habeat/reminders/reminder_settings.dart';
 import 'package:habeat/routine/routine_models.dart';
+import 'package:habeat/tasks/task_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_alerts.dart';
@@ -151,6 +152,64 @@ void main() {
     });
   });
 
+  test('quests and tasks with a time get a card of their own', () {
+    // Off, as these don't need the daily ones.
+    final cards = planReminders(
+      today: today,
+      settings: reminderSettingsFrom(null),
+      routines: const [
+        Routine(
+          start: '2027-01-01',
+          days: {
+            1: ['read', 'gym', 'done', 'never'],
+            2: ['read'],
+          },
+        ),
+      ],
+      activities: const {
+        'read': Activity(
+          id: 'read',
+          name: 'Read',
+          remindMinute: 540,
+          remindOn: {2: 600},
+        ),
+        'gym': Activity(id: 'gym', name: 'Gym', remindMinute: 540),
+        'done': Activity(id: 'done', name: 'Done', remindMinute: 540),
+        'never': Activity(id: 'never', name: 'Never'),
+      },
+      doneToday: {'done'},
+      isTodayScored: false,
+      streaks: const {'read': 4},
+      tasks: const [
+        Task(id: 'a', name: 'Call', day: '2027-01-04', remindMinute: 1110),
+        Task(id: 'far', name: 'Far', day: '2027-06-01', remindMinute: 60),
+        Task(id: 'late', name: 'Late', day: '2027-01-03', remindMinute: 60),
+        Task(
+          id: 'ok',
+          name: 'Ok',
+          day: '2027-01-04',
+          remindMinute: 60,
+          doneOn: '2027-01-04',
+        ),
+      ],
+    );
+    expect(
+      [
+        for (final card in cards.take(3))
+          (dateKey(card.day), card.minute, card.title, card.line),
+      ],
+      [
+        ('2027-01-04', 540, 'Two quests now', 'Read and Gym'),
+        ('2027-01-04', 1110, 'Call', 'Worth 10 XP'),
+        ('2027-01-05', 600, 'Read', 'Your quest for now'),
+      ],
+    );
+    expect((cards[1].button! as DoneButton).taskId, 'a');
+    expect(cards.last.title, 'Far');
+    // Two weekdays for four weeks, and two tasks.
+    expect(cards, hasLength(10));
+  });
+
   test('Android gets every card in the words it knows', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final messenger =
@@ -174,6 +233,16 @@ void main() {
         button: const DoneButton('Mark done', 'gym'),
         canWait: true,
       ),
+      ReminderCard(
+        kind: null,
+        day: today,
+        minute: 540,
+        color: CardColor.yellow,
+        title: 'Call',
+        line: 'Worth 10 XP',
+        sprite: 'star',
+        button: const DoneButton.task('Mark done', 'a'),
+      ),
     ]);
     expect(sent!.method, 'followReminders');
     // As in ReminderNoticeTest.kt.
@@ -189,6 +258,19 @@ void main() {
         'button': 'Mark done',
         'ticks': 'gym',
         'canWait': true,
+        'place': 'today',
+      },
+      {
+        'kind': 'at540',
+        'day': '2027-01-04',
+        'minute': 540,
+        'color': 'yellow',
+        'title': 'Call',
+        'line': 'Worth 10 XP',
+        'sprite': 'star',
+        'button': 'Mark done',
+        'ticks': 'tasks/a',
+        'canWait': false,
         'place': 'today',
       },
     ]);
@@ -313,7 +395,7 @@ void main() {
 
     testWidgets('done quests and test data are explained too', (tester) async {
       await open(tester);
-      phone.tick((day: today, activityId: 'gym'));
+      phone.tick((day: today, activityId: 'gym', taskId: null));
       await tester.tap(find.byTooltip('Profile and settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch).at(1));
@@ -329,16 +411,82 @@ void main() {
       expect(find.textContaining("Test data doesn't send"), findsOneWidget);
     });
 
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a new quest and a task can have a time', (tester) async {
+      final store = await open(tester);
+      await tap(tester, find.byTooltip('Add a quest'));
+      await tester.enterText(find.byType(TextField), 'Read');
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.text('Add'));
+      expect(
+        store.docs.values,
+        contains(equals({'name': 'Read', 'remindAt': '09:00'})),
+      );
+      expect(phone.cards.first.title, 'Read');
+      expect(find.text('9:00 AM'), findsOne);
+
+      await tap(tester, find.byTooltip('Add a quest'));
+      await tester.enterText(find.byType(TextField), 'Call');
+      await tap(tester, find.text('Just once'));
+      await tap(tester, find.byType(Switch));
+      // It is nine already.
+      expect(find.text('Tomorrow'), findsOne);
+      await tap(tester, find.text('Add'));
+      expect(find.text('Once, medium, tomorrow, 9:00 AM'), findsOne);
+      final card = phone.cards.firstWhere((card) => card.title == 'Call');
+      expect(card.day, addDays(today, 1));
+
+      final id = (card.button! as DoneButton).taskId;
+      phone.tick((day: today, activityId: null, taskId: id));
+      phone.tick((day: today, activityId: null, taskId: 'deleted'));
+      await tester.pumpAndSettle();
+      expect(store.docs['tasks/$id']!['doneOn'], '2027-01-04');
+      expect(store.docs, isNot(contains('tasks/deleted')));
+      expect(phone.cards.where((card) => card.title == 'Call'), isEmpty);
+    });
+
+    testWidgets('one weekday can have another time', (tester) async {
+      final store = await open(tester);
+      await tap(tester, find.text('Weekly routine'));
+      final chips = find.text('Gym', findRichText: true);
+      await tap(tester, chips.first);
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.text('Save'));
+      expect(store.docs['activities/gym'], {
+        'name': 'Gym',
+        'remindAt': '09:00',
+      });
+
+      final chip = find.text('Gym  9:00 AM', findRichText: true);
+      expect(chip, findsWidgets);
+      await tap(tester, chip.at(1));
+      await tap(tester, find.byType(Switch));
+      await tap(tester, find.text('Only Tuesday'));
+      await tap(tester, find.text('Save'));
+      expect(store.docs['activities/gym'], {
+        'name': 'Gym',
+        'remindAt': '09:00',
+        'remindOn': {'2': null},
+      });
+      expect(phone.cards.where((card) => card.day.weekday == 2), isEmpty);
+    });
+
     testWidgets('a quest ticked off on a card counts', (tester) async {
       final yesterday = addDays(today, -1);
       final store = await open(
         tester,
-        taps: [(day: yesterday, activityId: 'gym')],
+        taps: [(day: yesterday, activityId: 'gym', taskId: null)],
       );
       expect(store.docs['routineDays/2027-01-03'], {
         'done': {'gym': true},
       });
-      phone.tick((day: today, activityId: 'gym'));
+      phone.tick((day: today, activityId: 'gym', taskId: null));
       await tester.pumpAndSettle();
       expect(store.docs['routineDays/2027-01-04'], {
         'done': {'gym': true},

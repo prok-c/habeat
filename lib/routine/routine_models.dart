@@ -6,14 +6,35 @@ const maxActivityLength = 40;
 /// Something done on one or more weekdays. It is stored once, so Monday's gym
 /// and Friday's gym are the same activity.
 class Activity {
-  const Activity({required this.id, required this.name});
+  const Activity({
+    required this.id,
+    required this.name,
+    this.remindMinute,
+    this.remindOn = const {},
+  });
 
   Activity.fromDoc(Doc doc)
     : id = doc.id,
-      name = doc.fields['name'] as String? ?? '';
+      name = doc.fields['name'] as String? ?? '',
+      remindMinute = minuteOf(doc.fields['remindAt']),
+      remindOn = {
+        for (final MapEntry(:key, :value)
+            in (doc.fields['remindOn'] as Map? ?? const {}).entries)
+          int.parse(key as String): minuteOf(value),
+      };
 
   final String id;
   final String name;
+
+  /// When to be reminded on the days it is planned, in minutes after midnight.
+  /// Null for no reminder.
+  final int? remindMinute;
+
+  /// By weekday, those with a time of their own, or with none.
+  final Map<int, int?> remindOn;
+
+  int? remindMinuteOn(int weekday) =>
+      remindOn.containsKey(weekday) ? remindOn[weekday] : remindMinute;
 }
 
 /// The weekly plan from [start] until a later routine replaces it.

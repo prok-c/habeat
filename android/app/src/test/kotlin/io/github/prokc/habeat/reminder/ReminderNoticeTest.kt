@@ -67,6 +67,23 @@ class ReminderNoticeTest {
     }
 
     @Test
+    fun `quests with their own times each have a card`() {
+        fun card(minute: Int, title: String, ticks: String) =
+            """{"kind": "at$minute", "day": "2027-01-04", "minute": $minute, "color": "teal",
+             "title": "$title", "line": "Worth 5 XP", "sprite": "fox", "button": "Mark done",
+             "ticks": "$ticks", "canWait": true, "place": "today"}"""
+        notice.follow("[${card(540, "Read", "read")}, ${card(545, "Call", "tasks/a")}]", at(8))
+        notice.refresh(at(9))
+        notice.refresh(at(9, 5))
+        assertEquals(2, texts.size)
+        notice.tick(store.shown.last())
+        assertEquals(listOf(mapOf("day" to "2027-01-04", "activityId" to "tasks/a")), store.takeTaps())
+        assertEquals(listOf("Read Worth 5 XP"), texts)
+        notice.clear()
+        assertTrue(texts.isEmpty())
+    }
+
+    @Test
     fun `leaves out a card that comes hours late`() {
         notice.follow(plan, at(7))
         notice.refresh(at(12))

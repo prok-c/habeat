@@ -28,7 +28,7 @@ class ReminderNotice(private val context: Context) {
         val waiting = store.plan
         for (shown in store.shown.filter { isOnScreen(it) }) {
             val card = cards.find { it.replaces(shown) && it.due <= now }?.putOffLike(shown)
-            if (card == null) notifications.cancel(ids.getValue(shown.kind))
+            if (card == null) notifications.cancel(idOf(shown))
             else if (card.json.toString() != shown.json.toString()) show(card, now, isQuiet = true)
         }
         store.plan = cards.mapNotNull { card ->
@@ -39,10 +39,10 @@ class ReminderNotice(private val context: Context) {
     }
 
     /** Takes the cards off the screen, once one of them has opened the app. */
-    fun clear() = ids.values.forEach(notifications::cancel)
+    fun clear() = store.shown.forEach { notifications.cancel(idOf(it)) }
 
     private fun isOnScreen(reminder: Reminder) =
-        notifications.activeNotifications.any { it.id == ids.getValue(reminder.kind) }
+        notifications.activeNotifications.any { it.id == idOf(reminder) }
 
     /** Shows what is due, and sets the alarm for what comes next. */
     fun refresh(now: Long = System.currentTimeMillis()) {
@@ -64,19 +64,19 @@ class ReminderNotice(private val context: Context) {
 
     /** Brings the card back in an hour. */
     fun later(reminder: Reminder, now: Long = System.currentTimeMillis()) {
-        notifications.cancel(ids.getValue(reminder.kind))
+        notifications.cancel(idOf(reminder))
         store.plan += reminder.later(now + HOUR)
         refresh(now)
     }
 
     /** Ticks off the card's quest. The app files it when it next hears of it. */
     fun tick(reminder: Reminder) {
-        notifications.cancel(ids.getValue(reminder.kind))
+        notifications.cancel(idOf(reminder))
         reminder.ticks?.let { store.addTap(reminder.day, it) }
     }
 
     private fun show(reminder: Reminder, now: Long, isQuiet: Boolean = false) {
-        store.shown = store.shown.filter { it.kind != reminder.kind } + reminder
+        store.shown = store.shown.filter { it.kind != reminder.kind && isOnScreen(it) } + reminder
         notifications.makeChannel(
             CHANNEL, "Reminders", "At the times you set in the app", NotificationManager.IMPORTANCE_HIGH,
         )
@@ -84,7 +84,7 @@ class ReminderNotice(private val context: Context) {
             // From when they came without popping up, which was easy to miss.
             notifications.deleteNotificationChannel("reminders")
         }
-        val id = ids.getValue(reminder.kind)
+        val id = idOf(reminder)
         // Phones that hide private things on the lock screen hide the quests.
         val builder = notice(context, CHANNEL, reminder.place)
             .setAutoCancel(true)
@@ -118,6 +118,10 @@ class ReminderNotice(private val context: Context) {
 
         /** Of the notifications, by the names of `ReminderKind`. The timer has 11 to 13. */
         private val ids = mapOf("morning" to 21, "evening" to 22, "score" to 23)
+
+        /** Quests with a time of their own are of the kind "at540", after the minute of the day. */
+        private fun idOf(reminder: Reminder) =
+            ids[reminder.kind] ?: (1000 + reminder.kind.removePrefix("at").toInt())
 
         const val REMINDER = "reminder"
         const val ALARM = "alarm"

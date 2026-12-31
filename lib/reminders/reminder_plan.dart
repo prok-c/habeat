@@ -1,6 +1,7 @@
 import '../core/dates.dart';
 import '../core/pixel_art.dart';
 import '../routine/routine_models.dart';
+import '../tasks/task_models.dart';
 import 'reminder_settings.dart';
 
 /// The patterned backgrounds a card can have. Android draws them.
@@ -20,11 +21,13 @@ class OpenButton extends CardButton {
   final String place;
 }
 
-/// Ticks off a quest without opening the app.
+/// Ticks off a quest or a task without opening the app.
 class DoneButton extends CardButton {
-  const DoneButton(super.label, this.activityId);
+  const DoneButton(super.label, this.activityId) : taskId = null;
+  const DoneButton.task(super.label, this.taskId) : activityId = null;
 
-  final String activityId;
+  final String? activityId;
+  final String? taskId;
 }
 
 /// One notification to come, as a colourful card.
@@ -44,7 +47,8 @@ class ReminderCard {
     this.place = 'today',
   });
 
-  final ReminderKind kind;
+  /// Null for what has a time of its own.
+  final ReminderKind? kind;
 
   /// The date, and minutes after midnight, wherever the phone is by then.
   final DateTime day;
@@ -82,6 +86,10 @@ const _welcomeBack = {3, 7, 14};
 /// Days the usual reminders keep coming without the app being opened.
 const _keepReminding = 7;
 
+/// The same for quests with a time of their own, as those were asked for one
+/// by one.
+const _keepTimes = 28;
+
 /// The cards to come, as things stand [today]. Opening the app or changing
 /// anything in it makes a new plan. It has today's earlier cards too, because
 /// one may still be on the screen, or its alarm may be late.
@@ -93,12 +101,22 @@ List<ReminderCard> planReminders({
   required Set<String> doneToday,
   required bool isTodayScored,
   Newcomer? newcomer,
+  List<Task> tasks = const [],
+  Map<String, int> streaks = const {},
 }) {
+  final timed = _timedCards(
+    today: today,
+    routines: routines,
+    activities: activities,
+    doneToday: doneToday,
+    tasks: tasks,
+    streaks: streaks,
+  );
   final on = [
     for (final kind in ReminderKind.values)
       if (settings[kind]!.isOn) kind,
   ]..sort((a, b) => settings[a]!.minute.compareTo(settings[b]!.minute));
-  if (on.isEmpty) return const [];
+  if (on.isEmpty) return timed;
 
   ReminderCard? card(ReminderKind kind, int daysAhead) {
     final day = addDays(today, daysAhead);
@@ -184,8 +202,73 @@ List<ReminderCard> planReminders({
       cards.addAll([for (final kind in on) ?card(kind, daysAhead)]);
     }
   }
-  return cards;
+  return [...cards, ...timed]..sort((a, b) => a.at.compareTo(b.at));
 }
+
+/// One card for each time at which there is something to do.
+List<ReminderCard> _timedCards({
+  required DateTime today,
+  required List<Routine> routines,
+  required Map<String, Activity> activities,
+  required Set<String> doneToday,
+  required List<Task> tasks,
+  required Map<String, int> streaks,
+}) {
+  final due = <(DateTime, int), List<_Due>>{};
+  void add(DateTime day, int minute, _Due what) =>
+      due.putIfAbsent((day, minute), () => []).add(what);
+
+  for (var daysAhead = 0; daysAhead < _keepTimes; daysAhead++) {
+    final day = addDays(today, daysAhead);
+    for (final id in {...routineOn(routines, day).on(day.weekday)}) {
+      final activity = activities[id];
+      final minute = activity?.remindMinuteOn(day.weekday);
+      if (minute == null || daysAhead == 0 && doneToday.contains(id)) continue;
+      // Whether it goes on until a later day isn't known yet.
+      final streak = daysAhead == 0 ? streaks[id] ?? 0 : 0;
+      add(day, minute, (
+        name: activity!.name,
+        line: streak > 1 ? '$streak in a row so far' : 'Your quest for now',
+        button: DoneButton('Mark done', id),
+        isTask: false,
+      ));
+    }
+  }
+  for (final task in tasks) {
+    final day = DateTime.tryParse(task.day);
+    if (task.remindMinute case final minute?
+        when !task.isDone && day != null && !day.isBefore(today)) {
+      add(day, minute, (
+        name: task.name,
+        line: 'Worth ${task.level.xp} XP',
+        button: DoneButton.task('Mark done', task.id),
+        isTask: true,
+      ));
+    }
+  }
+  return [
+    for (final MapEntry(key: (day, minute), value: all) in due.entries)
+      ReminderCard(
+        kind: null,
+        day: day,
+        minute: minute,
+        color: all.every((one) => one.isTask)
+            ? CardColor.yellow
+            : CardColor.teal,
+        title: all.length == 1 ? all.single.name : '${_quests(all.length)} now',
+        line: all.length == 1
+            ? all.single.line
+            : _list([for (final one in all) one.name]),
+        sprite: all.every((one) => one.isTask) ? 'star' : 'fox',
+        button: all.length == 1
+            ? all.single.button
+            : const OpenButton('See quests', 'today'),
+        canWait: true,
+      ),
+  ]..sort((a, b) => a.at.compareTo(b.at));
+}
+
+typedef _Due = ({String name, String line, DoneButton button, bool isTask});
 
 const _numbers = [
   'No', 'One', 'Two', 'Three', 'Four', 'Five', //

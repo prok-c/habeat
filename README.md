@@ -23,6 +23,7 @@ There is no iPhone version yet.
 
 - **Plan your week.** Choose what you want to do on each weekday, like gym on Monday
   and tennis on Tuesday. It shows up as that day's quests.
+- **Be reminded.** Give a quest or a one-time task a time, if you want.
 - **Focus.** Set a timer with your own focus and break lengths. It tells you when time
   is up, even with the app closed.
 - **Color your year.** Keep a log for anything, such as mood, study or sleep. Give each

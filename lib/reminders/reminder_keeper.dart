@@ -11,6 +11,7 @@ import '../game/progress_provider.dart';
 import '../logs/log_repository.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
+import '../tasks/task_repository.dart';
 import 'reminder_phone.dart';
 import 'reminder_plan.dart';
 import 'reminder_settings.dart';
@@ -35,12 +36,16 @@ final reminderPlanProvider = Provider<List<ReminderCard>?>((ref) {
   final routines = ref.watch(routinesProvider).value;
   final activities = ref.watch(activitiesProvider).value;
   final done = ref.watch(doneProvider).value;
+  final tasks = ref.watch(tasksProvider).value;
+  final progress = ref.watch(progressProvider);
   final isTodayScored = ref.watch(_isTodayScoredProvider);
   final newVisitors = ref.watch(newVisitorsProvider);
   final today = ref.watch(todayProvider);
   if (routines == null ||
       activities == null ||
       done == null ||
+      tasks == null ||
+      progress == null ||
       isTodayScored == null) {
     return null;
   }
@@ -51,6 +56,11 @@ final reminderPlanProvider = Provider<List<ReminderCard>?>((ref) {
     activities: activities,
     doneToday: done[dateKey(today)] ?? const {},
     isTodayScored: isTodayScored,
+    tasks: tasks,
+    streaks: {
+      for (final MapEntry(key: id, value: streak) in progress.habits.entries)
+        id: streak.current,
+    },
     newcomer: [
       for (final visitor in allVisitors)
         if (newVisitors.contains(visitor.name))
@@ -90,10 +100,18 @@ final reminderKeeperProvider = Provider<void>((ref) {
   // Reminders are about the person's own records, not about test data.
   if (phone == null || ref.watch(trialProvider) != null) return;
   final repository = ref.watch(routineRepositoryProvider);
+  final tasks = ref.watch(taskRepositoryProvider);
+  final taskIds = {...?ref.watch(tasksProvider).value?.map((task) => task.id)};
 
   Future<void> file() async {
     for (final tap in await phone.takeTaps()) {
-      await repository.setDone(tap.day, tap.activityId, true);
+      if (tap.activityId case final id?) {
+        await repository.setDone(tap.day, id, true);
+      }
+      // It may have been deleted on another phone.
+      if (tap.taskId case final id? when taskIds.contains(id)) {
+        await tasks.setDoneOn(id, tap.day);
+      }
     }
   }
 
