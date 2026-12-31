@@ -47,4 +47,17 @@ String dateKey(DateTime d) =>
 
 int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
+/// Times of day are kept as `09:00`, and used as minutes after midnight.
+String timeKey(int minute) =>
+    '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+    '${(minute % 60).toString().padLeft(2, '0')}';
+
+/// Null for anything that isn't a time.
+int? minuteOf(Object? time) {
+  final parts = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch('$time');
+  return parts == null
+      ? null
+      : int.parse(parts[1]!) * 60 + int.parse(parts[2]!);
+}
+
 String longDate(DateTime d) => '${d.day} ${monthNames[d.month - 1]} ${d.year}';

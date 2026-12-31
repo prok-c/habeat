@@ -24,6 +24,15 @@ Map<String, Fields> combineRecords({
     final parts = path.split('/');
     switch (parts) {
       case ['activities', final id] when quests.containsKey(id):
+        // The account's reminder stays, if it has one.
+        final to = 'activities/${quests[id]}';
+        final times = {...fields}..remove('name');
+        final there = cloud[to]!;
+        if (times.isNotEmpty &&
+            there['remindAt'] == null &&
+            there['remindOn'] == null) {
+          found[to] = times;
+        }
       case ['logs', final id] when logs.containsKey(id):
         break;
       case ['routines', _]:

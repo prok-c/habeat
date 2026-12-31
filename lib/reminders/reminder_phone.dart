@@ -6,8 +6,12 @@ import '../core/dates.dart';
 import '../core/phone.dart';
 import 'reminder_plan.dart';
 
-/// A quest ticked off on a card, maybe a while ago with the app closed.
-typedef QuestTap = ({DateTime day, String activityId});
+/// A quest or a task ticked off on a card, maybe a while ago with the app
+/// closed. One of the ids is null.
+typedef QuestTap = ({DateTime day, String? activityId, String? taskId});
+
+/// Marks a task in what Android keeps. Ids have no slash.
+const _taskPrefix = 'tasks/';
 
 /// The part of the phone that shows the cards at their time.
 abstract interface class ReminderPhone {
@@ -39,7 +43,8 @@ class AndroidReminders implements ReminderPhone {
 
   /// `Reminder.kt` reads it.
   static Future<Map<String, Object?>> _toJson(ReminderCard card) async => {
-    'kind': card.kind.name,
+    // One card of each kind can be on the screen, and one for each time.
+    'kind': card.kind?.name ?? 'at${card.minute}',
     'day': dateKey(card.day),
     'minute': card.minute,
     'color': card.color.name,
@@ -53,9 +58,9 @@ class AndroidReminders implements ReminderPhone {
         'button': label,
         'opens': place,
       },
-      DoneButton(:final label, :final activityId) => {
+      DoneButton(:final label, :final activityId, :final taskId) => {
         'button': label,
-        'ticks': activityId,
+        'ticks': activityId ?? '$_taskPrefix$taskId',
       },
       null => const {},
     },
@@ -68,7 +73,13 @@ class AndroidReminders implements ReminderPhone {
     for (final tap
         in await _phone.call<List<Object?>>('takeQuestTaps') ?? const [])
       if (tap case {'day': final String day, 'activityId': final String id})
-        (day: DateTime.parse(day), activityId: id),
+        id.startsWith(_taskPrefix)
+            ? (
+                day: DateTime.parse(day),
+                activityId: null,
+                taskId: id.substring(_taskPrefix.length),
+              )
+            : (day: DateTime.parse(day), activityId: id, taskId: null),
   ];
 
   @override

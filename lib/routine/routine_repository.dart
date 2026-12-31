@@ -32,10 +32,25 @@ class RoutineRepository {
         },
       );
 
-  Future<String> createActivity(String name) async {
+  Future<String> createActivity(String name, {int? remindMinute}) async {
     final id = newId();
-    await _store.merge('activities/$id', {'name': name});
+    await _store.merge('activities/$id', {
+      'name': name,
+      if (remindMinute != null) 'remindAt': timeKey(remindMinute),
+    });
     return id;
+  }
+
+  /// Reminds of [activity] at [minute], or never when that is null. With
+  /// [onlyOn] just on those weekdays, and otherwise on every day it is planned.
+  Future<void> remind(Activity activity, int? minute, {Set<int>? onlyOn}) {
+    final time = minute == null ? null : timeKey(minute);
+    // Merging can't take a weekday away, so each one gets the same time.
+    final days = onlyOn ?? activity.remindOn.keys;
+    return _store.merge('activities/${activity.id}', {
+      if (onlyOn == null) 'remindAt': time,
+      if (days.isNotEmpty) 'remindOn': {for (final day in days) '$day': time},
+    });
   }
 
   /// Changes one weekday from [today] on. [current] is the plan in force.

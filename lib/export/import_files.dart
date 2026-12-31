@@ -225,7 +225,6 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
 final _id = RegExp(r'^(?!__)[A-Za-z0-9_-]{1,100}$');
 final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 final _color = RegExp(r'^[0-9A-Fa-f]{6}$');
-final _time = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
 final _weekday = RegExp(r'^[1-7]$');
 
 bool _isId(Object? value) => value is String && _id.hasMatch(value);
@@ -237,7 +236,7 @@ bool _isDate(Object? value) =>
     dateKey(DateTime.parse(value)) == value;
 
 bool _isTime(Object? value) =>
-    value == null || value is String && _time.hasMatch(value);
+    value == null || value is String && minuteOf(value) != null;
 
 bool _isName(Object? value) => value is String && value.length <= 100;
 

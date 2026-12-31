@@ -5,6 +5,9 @@ import '../core/dates.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../reminders/remind_me.dart';
+import '../reminders/reminder_phone.dart';
+import 'quest_times.dart';
 import 'add_activity.dart';
 import 'routine_models.dart';
 import 'routine_repository.dart';
@@ -25,6 +28,7 @@ class RoutineScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final routine = routineOn(routines, today);
+    final canRemind = ref.watch(reminderPhoneProvider) != null;
 
     void save(int weekday, List<String> ids) => ref
         .read(routineRepositoryProvider)
@@ -82,7 +86,38 @@ class RoutineScreen extends ConsumerWidget {
                           for (final id in routine.on(weekday))
                             if (activities[id] case final activity?)
                               InputChip(
-                                label: Text(activity.name),
+                                label: Text.rich(
+                                  TextSpan(
+                                    text: activity.name,
+                                    children: [
+                                      if (activity.remindMinuteOn(weekday)
+                                          case final minute?)
+                                        TextSpan(
+                                          text: '  ${clock(context, minute)}',
+                                          style: const TextStyle(
+                                            color: AppColors.gold,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                tooltip: canRemind
+                                    ? 'Reminder for ${activity.name}'
+                                    : null,
+                                onPressed: canRemind
+                                    ? () => showDialog<void>(
+                                        context: context,
+                                        builder: (_) => QuestTimes(
+                                          activity: activity,
+                                          weekday: weekday,
+                                          hasOtherDays: [
+                                            for (var day = 1; day <= 7; day++)
+                                              if (day != weekday)
+                                                ...routine.on(day),
+                                          ].contains(id),
+                                        ),
+                                      )
+                                    : null,
                                 deleteIcon: const PixelIcon('close', size: 12),
                                 deleteButtonTooltipMessage:
                                     'Remove ${activity.name}',

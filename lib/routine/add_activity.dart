@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../reminders/remind_me.dart';
 import 'routine_models.dart';
 import 'routine_repository.dart';
 
@@ -39,6 +40,7 @@ class AddActivity extends ConsumerStatefulWidget {
 class _AddActivityState extends ConsumerState<AddActivity> {
   late final _name = widget.name ?? TextEditingController();
   late final _weekdays = {widget.weekday};
+  int? _remindMinute;
 
   @override
   void dispose() {
@@ -54,12 +56,16 @@ class _AddActivityState extends ConsumerState<AddActivity> {
     final today = ref.read(todayProvider);
     final activities = ref.read(activitiesProvider).value ?? const {};
     final routine = routineOn(ref.read(routinesProvider).value ?? [], today);
+    final known = activities.values
+        .where((a) => a.name.toLowerCase() == name.toLowerCase())
+        .firstOrNull;
+    if (known != null && _remindMinute != null) {
+      // Its other days keep the times they have.
+      await repository.remind(known, _remindMinute, onlyOn: {..._weekdays});
+    }
     final id =
-        activities.values
-            .where((a) => a.name.toLowerCase() == name.toLowerCase())
-            .firstOrNull
-            ?.id ??
-        await repository.createActivity(name);
+        known?.id ??
+        await repository.createActivity(name, remindMinute: _remindMinute);
     if (_weekdays.every((day) => routine.on(day).contains(id))) return;
     await repository.addTo(routine, today, _weekdays, id);
   }
@@ -119,6 +125,11 @@ class _AddActivityState extends ConsumerState<AddActivity> {
             decoration: const InputDecoration(labelText: 'New activity'),
             onSubmitted: _add,
           ),
+          RemindMe(
+            minute: _remindMinute,
+            onMinute: (minute) => setState(() => _remindMinute = minute),
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: [

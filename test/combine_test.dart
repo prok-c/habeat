@@ -55,6 +55,22 @@ void main() {
     'profile/score': {'deletedDays': 2},
   };
 
+  test('a reminder from the phone fills in for none in the account', () {
+    final timed = {
+      ...phone,
+      'activities/g2': {'name': 'gym', 'remindAt': '09:00'},
+    };
+    expect(after(cloud, timed)['activities/gym'], {
+      'name': 'Gym',
+      'remindAt': '09:00',
+    });
+    final both = {
+      ...cloud,
+      'activities/gym': {'name': 'Gym', 'remindAt': '07:00'},
+    };
+    expect(after(both, timed)['activities/gym'], both['activities/gym']);
+  });
+
   test('an empty account takes the records as they are', () {
     expect(combineRecords(cloud: {}, phone: phone, today: today), phone);
   });

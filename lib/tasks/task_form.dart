@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../reminders/remind_me.dart';
 import 'task_models.dart';
 import 'task_repository.dart';
 
@@ -28,6 +29,9 @@ class _TaskFormState extends ConsumerState<TaskForm> {
   late final _name =
       widget.name ?? TextEditingController(text: widget.existing?.name);
   late var _level = widget.existing?.level ?? TaskLevel.medium;
+  late DateTime _day =
+      DateTime.tryParse(widget.existing?.day ?? '') ?? ref.read(todayProvider);
+  late var _remindMinute = widget.existing?.remindMinute;
 
   @override
   void dispose() {
@@ -38,11 +42,16 @@ class _TaskFormState extends ConsumerState<TaskForm> {
   void _save() {
     if (!_form.currentState!.validate()) return;
     final tasks = ref.read(taskRepositoryProvider);
-    final name = _name.text.trim();
+    final plan = (
+      name: _name.text.trim(),
+      level: _level,
+      day: _day,
+      remindMinute: _remindMinute,
+    );
     if (widget.existing case final task?) {
-      tasks.change(task.id, name, _level);
+      tasks.change(task.id, plan);
     } else {
-      tasks.create(name, _level, ref.read(todayProvider));
+      tasks.create(plan);
     }
     Navigator.pop(context);
   }
@@ -86,6 +95,13 @@ class _TaskFormState extends ConsumerState<TaskForm> {
                       ),
                     ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              RemindMe(
+                minute: _remindMinute,
+                onMinute: (minute) => setState(() => _remindMinute = minute),
+                day: _day,
+                onDay: (day) => setState(() => _day = day),
               ),
             ],
           ),

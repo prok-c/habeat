@@ -71,7 +71,8 @@ class TickTile extends StatelessWidget {
                             Wrap(
                               spacing: 10,
                               children: [
-                                if (detail case final detail?)
+                                if (detail case final detail?
+                                    when detail.isNotEmpty)
                                   Text(detail, style: quietStyle),
                                 if (daysOverdue > 0)
                                   Text(

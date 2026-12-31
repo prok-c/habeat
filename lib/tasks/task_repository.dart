@@ -5,6 +5,14 @@ import '../data/doc_store.dart';
 import '../data/providers.dart';
 import 'task_models.dart';
 
+/// What a person can choose about a task.
+typedef TaskPlan = ({
+  String name,
+  TaskLevel level,
+  DateTime day,
+  int? remindMinute,
+});
+
 class TaskRepository {
   const TaskRepository(this._store);
 
@@ -19,16 +27,20 @@ class TaskRepository {
               ..sort((a, b) => a.position.compareTo(b.position)),
       );
 
-  Future<void> create(String name, TaskLevel level, DateTime day) =>
-      _store.merge('tasks/${newId()}', {
-        'name': name,
-        'level': level.name,
-        'day': dateKey(day),
-        'position': DateTime.now().millisecondsSinceEpoch,
-      });
+  Future<void> create(TaskPlan plan) => _store.merge('tasks/${newId()}', {
+    ..._fields(plan),
+    'position': DateTime.now().millisecondsSinceEpoch,
+  });
 
-  Future<void> change(String id, String name, TaskLevel level) =>
-      _store.merge('tasks/$id', {'name': name, 'level': level.name});
+  Future<void> change(String id, TaskPlan plan) =>
+      _store.merge('tasks/$id', _fields(plan));
+
+  Fields _fields(TaskPlan plan) => {
+    'name': plan.name,
+    'level': plan.level.name,
+    'day': dateKey(plan.day),
+    'remindAt': plan.remindMinute == null ? null : timeKey(plan.remindMinute!),
+  };
 
   /// Null opens it again.
   Future<void> setDoneOn(String id, DateTime? day) =>

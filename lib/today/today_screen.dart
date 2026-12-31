@@ -14,6 +14,7 @@ import '../logs/log_form.dart';
 import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
 import '../profile/profile_button.dart';
+import '../reminders/remind_me.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
@@ -145,10 +146,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: TickTile(
                     name: activity.name,
-                    detail: switch (progress.habits[activity.id]?.current) {
-                      final streak? when streak > 1 => '$streak in a row',
-                      _ => null,
-                    },
+                    detail: [
+                      if (activity.remindMinuteOn(day.weekday)
+                          case final minute?)
+                        clock(context, minute),
+                      if (progress.habits[activity.id]?.current
+                          case final streak? when streak > 1)
+                        '$streak in a row',
+                    ].join(', '),
                     xp: xpPerActivity,
                     done: doneToday.contains(activity.id),
                     // On earlier days there is nothing left to time.
