@@ -2,6 +2,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/account/account.dart';
+import 'package:habeat/core/today.dart';
 import 'package:habeat/data/doc_store.dart';
 import 'package:habeat/data/firestore_doc_store.dart';
 import 'package:habeat/data/providers.dart';
@@ -147,6 +148,7 @@ void main() {
         overrides: [
           cloudProvider.overrideWithValue(cloud),
           localStoreProvider.overrideWithValue(local),
+          todayProvider.overrideWithValue(DateTime(2027, 1, 4)),
         ],
       );
       addTearDown(container.dispose);
@@ -162,6 +164,32 @@ void main() {
 
       await container.read(accountProvider.notifier).signOut();
       expect(container.read(docStoreProvider), same(local));
+    });
+
+    test('says what it found', () async {
+      Fields plan(String id) => {
+        'days': {
+          '1': [id],
+        },
+      };
+      await cloud.storeOf(FakeCloud.me).upload({
+        'activities/gym': {'name': 'Gym'},
+        'routines/2026-01-01': plan('gym'),
+      });
+      local.docs.addAll({
+        'activities/new': {'name': 'gym'},
+        'routines/2027-01-04': plan('new'),
+      });
+      final keeper = container.read(accountProvider.notifier);
+      expect(await keeper.signIn(), (hadCamp: true, combinedRoutines: true));
+      final activities = await container
+          .read(docStoreProvider)
+          .watch('activities')
+          .first;
+      expect(activities.map((doc) => doc.id), ['gym']);
+
+      await keeper.signOut();
+      expect(await keeper.signIn(), (hadCamp: true, combinedRoutines: false));
     });
 
     test('a failed upload leaves everything on the phone', () async {

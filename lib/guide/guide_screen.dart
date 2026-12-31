@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../account/account.dart';
+import '../account/sign_in.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../routine/routine_screen.dart';
@@ -38,15 +41,68 @@ const _steps = [
 ];
 
 /// How the app works, in a few steps. It opens by itself the first time.
-class GuideScreen extends StatefulWidget {
-  const GuideScreen({super.key});
+class GuideScreen extends ConsumerStatefulWidget {
+  const GuideScreen({super.key, this.isNew = false});
+
+  /// Whether it opened by itself, for somebody without a camp on this phone.
+  final bool isNew;
 
   @override
-  State<GuideScreen> createState() => _GuideScreenState();
+  ConsumerState<GuideScreen> createState() => _GuideScreenState();
 }
 
-class _GuideScreenState extends State<GuideScreen> {
+class _GuideScreenState extends ConsumerState<GuideScreen> {
   var _step = 0;
+  var _busy = false;
+
+  /// People with a camp get it back and skip the rest.
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    final found = await signIn(context, ref, isReturning: true);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (found != null && !found.hadCamp) _step = 1;
+    });
+    if (found?.hadCamp ?? false) Navigator.pop(context);
+  }
+
+  List<Widget> _welcomeButtons() => [
+    FilledButton(
+      onPressed: _busy ? null : () => setState(() => _step++),
+      child: const Text('Start a new camp'),
+    ),
+    // The test app has no accounts.
+    if (ref.watch(cloudProvider) != null) ...[
+      const SizedBox(height: 8),
+      FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.emptyDay,
+          foregroundColor: AppColors.text,
+        ),
+        onPressed: _busy ? null : _signIn,
+        child: Text(_busy ? 'One moment...' : 'Have a camp? Sign in'),
+      ),
+    ],
+  ];
+
+  List<Widget> _stepButtons({required bool isLast}) => [
+    FilledButton(
+      onPressed: () => isLast
+          ? Navigator.pushReplacement(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const RoutineScreen(isGuided: true),
+              ),
+            )
+          : setState(() => _step++),
+      child: Text(isLast ? 'Plan my week' : 'Next'),
+    ),
+    TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: Text(isLast ? 'Look around first' : 'Skip'),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -81,21 +137,10 @@ class _GuideScreenState extends State<GuideScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => isLast
-                    ? Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const RoutineScreen(),
-                        ),
-                      )
-                    : setState(() => _step++),
-                child: Text(isLast ? 'Plan my week' : 'Next'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(isLast ? 'Look around first' : 'Skip'),
-              ),
+              if (widget.isNew && _step == 0)
+                ..._welcomeButtons()
+              else
+                ..._stepButtons(isLast: isLast),
             ],
           ),
         ),

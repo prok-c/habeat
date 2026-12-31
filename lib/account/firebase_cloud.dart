@@ -103,6 +103,14 @@ class FirebaseCloud implements Cloud {
   DocStore storeOf(Account account) => FirestoreDocStore(_db, account.uid);
 
   @override
+  Future<Map<String, Fields>> download(Account account) =>
+      FirestoreDocStore(_db, account.uid).download();
+
+  @override
+  Future<bool> hasRecords(Account account) =>
+      FirestoreDocStore(_db, account.uid).hasRecords();
+
+  @override
   Future<void> upload(Account account, Map<String, Fields> docs) =>
       FirestoreDocStore(_db, account.uid).upload(docs);
 }

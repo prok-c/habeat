@@ -217,14 +217,20 @@ class PixelBar extends StatelessWidget {
 }
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.trailing});
+  const SectionTitle(this.text, {super.key, this.trailing, this.action});
 
   final String text;
   final String? trailing;
 
+  /// A button at the end, 48 high.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+    // The button brings empty space of its own.
+    padding: action == null
+        ? const EdgeInsets.fromLTRB(4, 20, 4, 10)
+        : const EdgeInsets.fromLTRB(4, 10, 0, 0),
     child: Row(
       children: [
         Expanded(
@@ -234,6 +240,7 @@ class SectionTitle extends StatelessWidget {
           ),
         ),
         if (trailing case final trailing?) Text(trailing, style: quietStyle),
+        ?action,
       ],
     ),
   );

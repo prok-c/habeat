@@ -39,6 +39,20 @@ Future<void> _shareFiles(Map<String, String> files) async {
   }
 }
 
+const exportFailed = "Couldn't export your records. Please try again.";
+
+/// Shares every record as files. False when that failed.
+Future<bool> exportRecords(WidgetRef ref) async {
+  final share = ref.read(shareFilesProvider);
+  try {
+    await share(exportFiles(await ref.read(docStoreProvider).readAll()));
+    return true;
+  } on Exception catch (error) {
+    debugPrint('Export failed: $error');
+    return false;
+  }
+}
+
 /// Lets people take their records elsewhere.
 class ExportPanel extends ConsumerStatefulWidget {
   const ExportPanel({super.key});
@@ -53,18 +67,10 @@ class _ExportPanelState extends ConsumerState<ExportPanel> {
   Future<void> _export() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
-    try {
-      final docs = await ref.read(docStoreProvider).readAll();
-      await ref.read(shareFilesProvider)(exportFiles(docs));
-    } on Exception catch (error) {
-      debugPrint('Export failed: $error');
+    if (!await exportRecords(ref)) {
       messenger
         ..clearSnackBars()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't export your records. Please try again."),
-          ),
-        );
+        ..showSnackBar(const SnackBar(content: Text(exportFailed)));
     }
     if (mounted) setState(() => _busy = false);
   }

@@ -91,9 +91,22 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
           ),
         Panel(
           onTap: () => _newLog(year),
-          child: Semantics(
-            label: 'New log',
-            child: const Center(child: PixelIcon('add')),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 12,
+            children: [
+              PixelIcon('add', color: AppColors.gold),
+              Text('New log', style: TextStyle(color: AppColors.gold)),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Text(
+            'For anything you want to color by day, such as sleep, water or '
+            'energy.',
+            textAlign: TextAlign.center,
+            style: quietStyle,
           ),
         ),
         const AnalyticsButton(),

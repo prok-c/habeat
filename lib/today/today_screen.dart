@@ -14,6 +14,7 @@ import '../logs/log_form.dart';
 import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
 import '../profile/profile_button.dart';
+import '../routine/add_activity.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
@@ -111,6 +112,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 trailing: planned.isEmpty
                     ? null
                     : '$finished of ${planned.length}',
+                // A change to the routine only counts from today on.
+                action: _daysAgo > 0
+                    ? null
+                    : IconButton(
+                        tooltip: 'Add a quest',
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) =>
+                              AddActivity.onDays(weekday: day.weekday),
+                        ),
+                        icon: const PixelIcon('add', color: AppColors.gold),
+                      ),
               ),
               if (planned.isEmpty && !routine.isEmpty)
                 const Padding(
@@ -160,7 +173,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   ],
                 ),
               ),
-              const SectionTitle('Logs', trailing: '+$xpPerLoggedDay XP each'),
+              SectionTitle(
+                'Logs',
+                trailing: '+$xpPerLoggedDay XP each',
+                action: IconButton(
+                  tooltip: 'New log',
+                  onPressed: () => showLogForm(context, year: day.year),
+                  icon: const PixelIcon('add', color: AppColors.gold),
+                ),
+              ),
               for (final log in yearLogs)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -337,14 +358,29 @@ class _LogTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final entry =
         ref.watch(daysProvider(log.id)).value?[dateKey(day)] ?? DayEntry.empty;
-    final color = entry.color;
+    // A day with only a score or a note is green, like a quest that is done.
+    final color = switch (entry.color) {
+      final hex? => hexColor(hex),
+      null => entry.isEmpty ? null : AppColors.green,
+    };
     return Panel(
       onTap: () => showDayEditor(context, log: log, day: day),
       child: Row(
         children: [
           Semantics(
-            label: color == null ? 'No color yet' : null,
-            child: Swatch(color: color == null ? null : hexColor(color)),
+            label: color == null ? 'Not filled in yet' : 'Filled in',
+            child: Swatch(
+              color: color,
+              child: color == null
+                  ? null
+                  : PixelIcon(
+                      'check',
+                      size: 18,
+                      color: color.computeLuminance() < 0.18
+                          ? AppColors.text
+                          : AppColors.background,
+                    ),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(child: Text(log.title)),

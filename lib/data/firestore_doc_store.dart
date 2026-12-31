@@ -70,10 +70,26 @@ class FirestoreDocStore implements DocStore {
   }
 
   @override
-  Future<Map<String, Fields>> readAll() async => {
-    for (final doc in await _all(Source.serverAndCache))
-      _pathOf(doc): doc.data(),
+  Future<Map<String, Fields>> readAll() => _read(Source.serverAndCache);
+
+  /// Every record, straight from the cloud. What is on this phone may not be
+  /// all there is.
+  Future<Map<String, Fields>> download() => _read(Source.server);
+
+  Future<Map<String, Fields>> _read(Source source) async => {
+    for (final doc in await _all(source)) _pathOf(doc): doc.data(),
   };
+
+  Future<bool> hasRecords() async {
+    final found = await Future.wait([
+      for (final collection in _collections)
+        _root
+            .collection(collection)
+            .limit(1)
+            .get(const GetOptions(source: Source.server)),
+    ]);
+    return found.any((snapshot) => snapshot.docs.isNotEmpty);
+  }
 
   /// Deletes everything, and waits until it is gone from the cloud. It asks
   /// the cloud what there is, because another phone may have added records.

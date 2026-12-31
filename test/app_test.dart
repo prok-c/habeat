@@ -133,14 +133,18 @@ void main() {
       expect(seen.value, isFalse);
       await open(tester, null, null, seen);
       expect(find.text('Welcome to camp'), findsOneWidget);
-      for (var i = 0; i < 4; i++) {
+      expect(find.text('Have a camp? Sign in'), findsNothing);
+      await tester.tap(find.text('Start a new camp'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Plan my week'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Add to Monday'), findsOneWidget);
-      await tester.pageBack();
+      expect(find.byTooltip('Back'), findsNothing);
+      await tester.tap(find.text('Go to camp'));
       await tester.pumpAndSettle();
       expect(find.text('Today'), findsOneWidget);
       await tester.runAsync(
@@ -157,14 +161,47 @@ void main() {
     testWidgets('fits a small phone with large text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await open(tester, null, null, await openSeen(tester));
+      await open(tester, null, FakeCloud(), await openSeen(tester));
       tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start a new camp'));
       for (var i = 0; i < 3; i++) {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Next'));
       }
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Plan my week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Go to camp'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('brings back the camp of who signs in', (tester) async {
+      final cloud = FakeCloud()..confirms = false;
+      await cloud.storeOf(FakeCloud.me).upload(study);
+      await open(tester, null, cloud, await openSeen(tester));
+      await tester.tap(find.text('Have a camp? Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't sign in"), findsOneWidget);
+      expect(find.text('Welcome to camp'), findsOneWidget);
+
+      cloud.confirms = true;
+      // The message lies over the button for a moment.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Have a camp? Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome back!'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Study'), findsOneWidget);
+    });
+
+    testWidgets('goes on when the account has no camp', (tester) async {
+      await open(tester, null, FakeCloud(), await openSeen(tester));
+      await tester.tap(find.text('Have a camp? Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('has no camp yet'), findsOneWidget);
+      expect(find.text('Plan your week'), findsOneWidget);
     });
   });
 
@@ -192,6 +229,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(alerts.onTime, isTrue);
     expect(alerts.upcoming, hasLength(2));
+  });
+
+  testWidgets('a quest is added from today, on any weekdays', (tester) async {
+    final store = await open(tester);
+    await tester.ensureVisible(find.byTooltip('Add a quest'));
+    await tester.tap(find.byTooltip('Add a quest'));
+    await tester.pumpAndSettle();
+    // Today, a Monday, is already picked.
+    await tester.tap(find.byTooltip('Thursday'));
+    await tester.enterText(find.byType(TextField), 'Gym');
+    await tester.pump();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 1'), findsOneWidget);
+    final days = store.docs['routines/2027-01-04']!['days']! as Map;
+    expect(days['4'], days['1']);
+    expect(days['1'], hasLength(1));
+    expect(days['2'], isEmpty);
+
+    await tester.tap(find.byTooltip('Previous day'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add a quest'), findsNothing);
+  });
+
+  testWidgets('a log with only a score counts as filled in', (tester) async {
+    await open(tester, {
+      ...study,
+      'logs/a/days/2027-01-04': {'score': 8},
+    });
+    // Mood is still empty.
+    expect(find.bySemanticsLabel(RegExp('^Filled in')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Not filled in')), findsOneWidget);
+  });
+
+  testWidgets('starting fresh clears the records and keeps the account', (
+    tester,
+  ) async {
+    final cloud = FakeCloud()..account = FakeCloud.me;
+    await cloud.storeOf(FakeCloud.me).upload(study);
+    await open(tester, null, cloud);
+    shared = null;
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Start fresh');
+    await tap('Export a copy first');
+    expect(shared!['habeat-everything.json'], contains('Study'));
+    await tap('Cancel');
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), study);
+
+    await tap('Start fresh');
+    await tap('Delete it all and start fresh');
+    expect(await cloud.storeOf(FakeCloud.me).readAll(), isEmpty);
+    expect(find.text('Saving to me@example.com'), findsOneWidget);
+    expect(find.textContaining('All clear'), findsOneWidget);
+  });
+
+  testWidgets('without an account, starting fresh clears the phone', (
+    tester,
+  ) async {
+    final store = await open(tester, study);
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start fresh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start fresh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete it all and start fresh'));
+    await tester.pumpAndSettle();
+    expect(store.docs, isEmpty);
+    // The spare copy is replaced by a save.
+    expect(store.saves, 1);
   });
 
   testWidgets('today can be colored in two taps', (tester) async {
@@ -425,7 +540,7 @@ void main() {
     await tester.tap(find.text('Sign in with Google'));
     await tester.pump();
     expect(find.text('One moment...'), findsOneWidget);
-    await tester.pump(uploadWait);
+    await tester.pump(signInWait);
     await tester.pumpAndSettle();
     expect(find.textContaining('no answer from the cloud'), findsOneWidget);
     expect(find.text('Sign in with Google'), findsOneWidget);
