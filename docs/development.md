@@ -47,8 +47,8 @@ place, and the tent is drawn over it by `scene/home.dart`, so others can take th
 
 The Camp tab fills the screen with the `TallScene` of the terrain, such as the clearing in
 `scene/tall_scene.dart`. In it every visitor has a place of its own, so a new visitor needs one in
-`places`. `tall_camp.dart` puts the details on a sheet below it. The Routine tab and the
-postcard show the wide scene, with the latest three visitors. A terrain without a tall scene has the
+`places`. `tall_camp.dart` puts the details on a sheet below it. The Routine tab
+shows the wide scene, with the latest three visitors. A terrain without a tall scene has the
 wide one on the Camp tab too. To see the camp on several phones, run
 `flutter test test/tall_camp_test.dart --dart-define=PICTURES=/tmp/camp`.
 
@@ -62,8 +62,9 @@ the fire. It earns XP by its `TaskLevel` and counts as a quest for the animals.
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.
 
-`camp/postcard` is the picture behind "Share my camp": the live scene with a badge for each
-visitor that has arrived, so a new visitor gets one by itself. `share/share_picture.dart` turns
+`camp/postcard` is the picture behind "Share my camp": the live camp with a badge for
+each visitor that has arrived, so a new visitor gets one by itself. `tall_postcard.dart` shows a
+whole tall scene and `postcard.dart` a wide one, for terrains without a tall scene. `share/share_picture.dart` turns
 any widget into a PNG and shares it; the monthly recap uses it too.
 
 ## Storage

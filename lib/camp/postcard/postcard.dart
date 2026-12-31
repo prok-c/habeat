@@ -25,7 +25,10 @@ const _stars = [
   Offset(150, 88),
 ];
 
-/// The camp as a picture to share, with a badge for each animal that has come.
+/// Stands where the badges go until the first visitor comes.
+const noVisitorsYet = 'The first animals are on their way';
+
+/// A wide camp as a picture to share, with a badge for each animal that has come.
 class Postcard extends StatelessWidget {
   const Postcard({
     super.key,
@@ -71,18 +74,7 @@ class Postcard extends StatelessWidget {
         left: 20,
         right: 20,
         top: 22,
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _headline(progress.fire.current),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            Text('Level ${progress.level} camp', style: quietStyle),
-          ],
-        ),
+        child: PostcardHeadline(progress, color: AppColors.quietText),
       ),
     ],
   );
@@ -95,10 +87,7 @@ class Postcard extends StatelessWidget {
       children: [
         Expanded(
           child: arrived.isEmpty
-              ? const Text(
-                  'The first animals are on their way',
-                  style: quietStyle,
-                )
+              ? const Text(noVisitorsYet, style: quietStyle)
               : Wrap(
                   spacing: 5,
                   runSpacing: 5,
@@ -108,13 +97,48 @@ class Postcard extends StatelessWidget {
                   ],
                 ),
         ),
-        Text(
-          'Habeat',
-          style: Theme.of(context).textTheme.titleMedium!
-              .copyWith(color: AppColors.gold),
-        ),
+        const PostcardName(),
       ],
     ),
+  );
+}
+
+/// What the camp has come to, for over the sky.
+class PostcardHeadline extends StatelessWidget {
+  const PostcardHeadline(this.progress, {super.key, required this.color});
+
+  final Progress progress;
+
+  /// Of the smaller line.
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          _headline(progress.fire.current),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+      ),
+      Text(
+        'Level ${progress.level} camp',
+        style: quietStyle.copyWith(color: color, height: 1.1),
+      ),
+    ],
+  );
+}
+
+/// The name of the app, next to the badges.
+class PostcardName extends StatelessWidget {
+  const PostcardName({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Habeat',
+    style: Theme.of(context).textTheme.titleMedium!
+        .copyWith(color: AppColors.gold),
   );
 }
 

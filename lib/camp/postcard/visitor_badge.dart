@@ -6,8 +6,14 @@ import '../../core/theme.dart';
 import '../../game/progress.dart';
 import '../visitors/visitor.dart';
 
-/// A tiny portrait of a visitor, with how much it took to bring it. The color
-/// tells what it took: orange for days in a row, green for quests.
+/// Tells what it took to bring a visitor: orange for days in a row, green for
+/// quests.
+Color badgeColor(Feat feat) => switch (feat) {
+  Feat.streak => AppColors.ember,
+  Feat.quests => AppColors.green,
+};
+
+/// A tiny portrait of a visitor, with how much it took to bring it.
 class VisitorBadge extends StatelessWidget {
   const VisitorBadge(this.visitor, this.milestone, {super.key});
 
@@ -16,10 +22,7 @@ class VisitorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (milestone.feat) {
-      Feat.streak => AppColors.ember,
-      Feat.quests => AppColors.green,
-    };
+    final color = badgeColor(milestone.feat);
     return Semantics(
       label: '${visitor.label}, ${milestone.label}',
       excludeSemantics: true,
@@ -55,4 +58,32 @@ class VisitorBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Only the portrait, for where the visitors are the picture already.
+class TinyVisitorBadge extends StatelessWidget {
+  const TinyVisitorBadge(this.visitor, {super.key});
+
+  final Visitor visitor;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: visitor.label,
+    child: Container(
+      width: 36,
+      height: 38,
+      alignment: Alignment.center,
+      decoration: ShapeDecoration(
+        color: AppColors.emptyDay,
+        shape: PixelBorder(
+          notch: 2,
+          side: BorderSide(
+            width: 2,
+            color: badgeColor(visitors[visitor.name]!.feat),
+          ),
+        ),
+      ),
+      child: PixelPicture(visitor.resting(0, isDark: true), size: 32),
+    ),
+  );
 }

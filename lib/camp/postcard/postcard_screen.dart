@@ -9,6 +9,7 @@ import '../camp_look.dart';
 import '../camp_time.dart';
 import '../visitors/all_visitors.dart';
 import 'postcard.dart';
+import 'tall_postcard.dart';
 
 /// Shows the camp as a postcard before it is shared.
 class PostcardScreen extends ConsumerWidget {
@@ -19,29 +20,35 @@ class PostcardScreen extends ConsumerWidget {
     final progress = ref.watch(progressProvider);
     final look = ref.watch(campLookProvider);
     final time = ref.watch(campTimeProvider);
+    final arrived = [
+      for (final visitor in allVisitors)
+        if (progress?.arrivedVisitors.contains(visitor.name) ?? false)
+          look.lookOf(visitor),
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Share my camp')),
       body: SafeArea(
         child: progress == null
             ? const SizedBox.shrink()
-            : ListView(
+            : Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                children: [
-                  SharePicture(
-                    name: 'habeat-camp-${dateKey(ref.watch(todayProvider))}',
-                    width: postcardWidth,
-                    child: Postcard(
+                child: SharePicture(
+                  name: 'habeat-camp-${dateKey(ref.watch(todayProvider))}',
+                  width: postcardWidth,
+                  child: switch (look.terrain.tall) {
+                    final scene? => TallPostcard(
+                      scene,
+                      progress: progress,
+                      arrived: arrived,
+                    ),
+                    null => Postcard(
                       progress: progress,
                       time: time,
                       skyColor: look.terrain.skyColor(time),
-                      arrived: [
-                        for (final visitor in allVisitors)
-                          if (progress.arrivedVisitors.contains(visitor.name))
-                            look.lookOf(visitor),
-                      ],
+                      arrived: arrived,
                     ),
-                  ),
-                ],
+                  },
+                ),
               ),
       ),
     );
