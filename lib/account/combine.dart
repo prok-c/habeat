@@ -2,6 +2,7 @@ import '../core/dates.dart';
 import '../data/doc_store.dart';
 import '../focus/focus_models.dart';
 import '../logs/log_models.dart';
+import '../me/camper_repository.dart';
 import '../routine/routine_models.dart';
 
 /// What to add to an account so that it holds [cloud] and [phone] together.
@@ -55,6 +56,9 @@ Map<String, Fields> combineRecords({
         };
       case _ when path == timerPath:
         found[path] = _withQuest(fields, quest);
+      case _ when path == camperPath && cloud.containsKey(path):
+        // The account's camper keeps its clothes.
+        break;
       case ['profile', 'score']:
         // Not added up, as that would count twice when it is done again.
         final (here, there) = (

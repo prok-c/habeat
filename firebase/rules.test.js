@@ -25,6 +25,7 @@ const records = {
   'profile/score': { deletedDays: 2 },
   'profile/focus': { focus: 25, rest: 5 },
   'profile/camp': { away: ['fox', 'owl'], bought: { castle: 100 }, looks: { home: 'castle' } },
+  'profile/me': { looks: { hair: 'curly', hat: 'turban', hatColor: '12AB34' } },
   'timer/current': { startedAt: 1, focus: 25, rest: 5, activityId: null },
 };
 

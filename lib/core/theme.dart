@@ -92,7 +92,7 @@ ThemeData buildTheme() {
         (states) => IconThemeData(color: _navColor(states)),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => text.labelMedium!.copyWith(color: _navColor(states)),
+        (states) => text.labelSmall!.copyWith(color: _navColor(states)),
       ),
     ),
     dialogTheme: const DialogThemeData(

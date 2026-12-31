@@ -58,6 +58,9 @@ void main() {
     },
     'profile/score': {'deletedDays': 2},
     'profile/focus': {'focus': 25, 'rest': 5},
+    'profile/me': {
+      'looks': {'hair': 'curly', 'hat': 'turban', 'hatColor': '12AB34'},
+    },
     'profile/camp': {
       'away': ['fox', 'someone new'],
       'bought': {'castle': 100},
