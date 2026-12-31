@@ -23,6 +23,8 @@ import 'home_screen/streak_widget.dart';
 import 'logs/day_editor.dart';
 import 'logs/log_repository.dart';
 import 'logs/logs_screen.dart';
+import 'me/camper.dart';
+import 'me/me_screen.dart';
 import 'reminders/reminder_keeper.dart';
 import 'saves/save_sign.dart';
 import 'sound/background_keeper.dart';
@@ -54,7 +56,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   /// Opens on Routine, which shows today.
-  var _tab = 1;
+  var _tab = 2;
   String? _focusActivity;
   StreamSubscription<void>? _opened;
 
@@ -88,9 +90,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     Navigator.popUntil(context, (route) => route.isFirst);
     setState(
       () => _tab = switch (place) {
-        'camp' => 0,
-        'focus' || 'giveUp' => 3,
-        _ => 1,
+        'camp' => 1,
+        'focus' || 'giveUp' => 4,
+        _ => 2,
       },
     );
     switch (place) {
@@ -129,10 +131,23 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final arrived = now.arrivedVisitors.toSet().difference(
       before.arrivedVisitors.toSet(),
     );
+    final (questsBefore, questsNow) = (
+      before.amountOf(Feat.quests),
+      now.amountOf(Feat.quests),
+    );
+    final gifts = Gift.values.where(
+      (gift) => gift.quests > questsBefore && gift.quests <= questsNow,
+    );
     final (sound, message) = arrived.isNotEmpty
         ? (
             SoundEffect.visitor,
             'The ${arrived.join(' and the ')} came to your camp!',
+          )
+        : gifts.isNotEmpty
+        ? (
+            SoundEffect.visitor,
+            'You earned a ${gifts.map((gift) => gift.label).join(' and a ')}! '
+                'Pick its color under Me.',
           )
         : now.level > before.level
         ? (SoundEffect.levelUp, 'Level ${now.level}!')
@@ -149,14 +164,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: switch (_tab) {
-      0 => const CampScreen(),
-      1 => TodayScreen(
+      0 => const SafeArea(child: MeScreen()),
+      1 => const CampScreen(),
+      2 => TodayScreen(
         onFocus: (activityId) => setState(() {
           _focusActivity = activityId;
-          _tab = 3;
+          _tab = 4;
         }),
       ),
-      2 => const SafeArea(child: LogsScreen()),
+      3 => const SafeArea(child: LogsScreen()),
       _ => SafeArea(
         child: FocusScreen(
           activityId: _focusActivity,
@@ -168,18 +184,29 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (ref.watch(trialProvider) != null) const _TrialBar(),
-        NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (tab) {
-            ref.read(soundsProvider).play(SoundEffect.tap);
-            setState(() => _tab = tab);
-          },
-          destinations: const [
-            NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
-            NavigationDestination(icon: PixelIcon('routine'), label: 'Routine'),
-            NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
-            NavigationDestination(icon: PixelIcon('focus'), label: 'Pomodoro'),
-          ],
+        // Larger text would break the longest name in two.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (tab) {
+              ref.read(soundsProvider).play(SoundEffect.tap);
+              setState(() => _tab = tab);
+            },
+            destinations: const [
+              NavigationDestination(icon: PixelIcon('me'), label: 'Me'),
+              NavigationDestination(icon: PixelIcon('camp'), label: 'Camp'),
+              NavigationDestination(
+                icon: PixelIcon('routine'),
+                label: 'Routine',
+              ),
+              NavigationDestination(icon: PixelIcon('logs'), label: 'Logs'),
+              NavigationDestination(
+                icon: PixelIcon('focus'),
+                label: 'Pomodoro',
+              ),
+            ],
+          ),
         ),
       ],
     ),

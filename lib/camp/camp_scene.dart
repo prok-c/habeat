@@ -1,21 +1,23 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/step_timer.dart';
+import '../me/camper_art.dart';
+import '../me/camper_repository.dart';
 import '../sound/sound_effects.dart';
 import 'camp_look.dart';
 import 'camp_time.dart';
+import 'camper_walk.dart';
+import 'scene/camp_ways.dart';
+import 'scene/home.dart';
 import 'scene/scene_background.dart';
 import 'scene/scene_layer.dart';
 import 'scene/sky.dart';
 import 'scene/tall_scene.dart';
 import 'visitors/visitor.dart';
 import 'visitors/visitor_choice.dart';
-
-/// The scene moves in steps, like an old game: 8 a second.
-const _step = Duration(milliseconds: 125);
 
 /// The campsite at the top of a screen, reaching under the status bar.
 class CampScene extends ConsumerWidget {
@@ -44,6 +46,7 @@ class CampScene extends ConsumerWidget {
             AspectRatio(
               aspectRatio: sceneWidth / sceneHeight,
               child: _LiveScene(
+                key: ValueKey(look.terrain.runtimeType),
                 time,
                 height: sceneHeight,
                 backgroundOf: (sky) => SceneBackground(time, sky: sky),
@@ -51,6 +54,8 @@ class CampScene extends ConsumerWidget {
                 ground: look.terrain.ground,
                 skySound: look.terrain.skySound(time),
                 visitors: visitors,
+                home: look.home,
+                ways: wideWays,
               ),
             ),
             Positioned(left: 20, right: 20, top: 12, child: child),
@@ -81,6 +86,7 @@ class TallCampScene extends ConsumerWidget {
           child: AspectRatio(
             aspectRatio: sceneWidth / scene.height,
             child: _LiveScene(
+              key: ValueKey(scene.runtimeType),
               time,
               height: scene.height,
               backgroundOf: (sky) =>
@@ -93,6 +99,9 @@ class TallCampScene extends ConsumerWidget {
                 roof: look.home.closeRoof,
                 scene: scene,
               ),
+              home: look.home,
+              homeOffset: scene.homeOffset,
+              ways: scene.ways,
             ),
           ),
         ),
@@ -104,12 +113,16 @@ class TallCampScene extends ConsumerWidget {
 class _LiveScene extends ConsumerStatefulWidget {
   const _LiveScene(
     this.time, {
+    super.key,
     required this.height,
     required this.backgroundOf,
     required this.sky,
     required this.ground,
     required this.skySound,
     required this.visitors,
+    required this.home,
+    required this.ways,
+    this.homeOffset,
   });
 
   final CampTime time;
@@ -123,107 +136,155 @@ class _LiveScene extends ConsumerStatefulWidget {
   final List<SceneLayer> ground;
   final SoundEffect skySound;
   final List<VisitorAtSpot> visitors;
+  final Home home;
+
+  /// Where the camper walks.
+  final CampWays ways;
+
+  /// Only in a tall scene, where the home is seen from closer by.
+  final (int, int)? homeOffset;
+
+  /// Around the home, in the scene's pixels.
+  Rect get homeArea {
+    final (right, down) = homeOffset ?? (0, 0);
+    final height = homeOffset == null ? 17.0 : 26.0;
+    return Rect.fromLTRB(
+      38 - height,
+      62 - height,
+      39 + height,
+      64,
+    ).shift(Offset(right + 0.0, down + 0.0));
+  }
 
   @override
   ConsumerState<_LiveScene> createState() => _LiveSceneState();
 }
 
-class _LiveSceneState extends ConsumerState<_LiveScene> {
-  final _tick = ValueNotifier(0);
+class _LiveSceneState extends ConsumerState<_LiveScene> with StepTimer {
   final _taps = _Taps();
-  Timer? _timer;
-  late final _lifecycle = AppLifecycleListener(
-    onHide: () => _timer?.cancel(),
-    onShow: _run,
-  );
-  var _moving = false;
+  late CamperWalk _walk = _newWalk();
+
+  CamperWalk _newWalk() => CamperWalk(widget.ways, isAsleep: _isNight);
+
+  bool get _isNight => widget.time == CampTime.night;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle;
+    ref.listenManual(questsDoneProvider, (before, now) {
+      if (isMoving && before != null && now != null && now > before) {
+        _walk.cheer();
+      }
+    });
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Still under other screens, and for people who turn animations off.
-    _moving =
-        !MediaQuery.disableAnimationsOf(context) &&
-        (ModalRoute.isCurrentOf(context) ?? true);
-    _run();
-  }
-
-  void _run() {
-    _timer?.cancel();
-    if (_moving) _timer = Timer.periodic(_step, (_) => _tick.value++);
+  void didUpdateWidget(_LiveScene old) {
+    super.didUpdateWidget(old);
+    // It can't be seen getting there.
+    if (!isMoving && old.time != widget.time) _walk = _newWalk();
   }
 
   @override
-  void dispose() {
-    _timer?.cancel();
-    _lifecycle.dispose();
-    _tick.dispose();
-    super.dispose();
+  void onStep() => _walk.step(
+    isNight: _isNight,
+    visitors: {for (final placed in widget.visitors) placed.visitor.name},
+  );
+
+  /// Whether the tap was for the camper.
+  bool _tapCamper(Offset at) {
+    if (!isMoving || !_walk.isHit(at)) return false;
+    ref.read(soundsProvider).play(SoundEffect.tap);
+    _walk.tap();
+    return true;
+  }
+
+  void _tapHome(Offset at) {
+    if (!isMoving || _tapCamper(at)) return;
+    ref.read(soundsProvider).play(SoundEffect.tap);
+    _walk.knock();
   }
 
   void _tapVisitor(VisitorAtSpot placed) {
     final name = placed.visitor.name;
-    final since = _tick.value - (_taps.visitors[name] ?? -placed.outing);
-    if (!_moving || since < placed.outing) return;
+    final since = tick.value - (_taps.visitors[name] ?? -placed.outing);
+    if (!isMoving || since < placed.outing) return;
     ref.read(soundsProvider).play(placed.visitor.sound);
-    _taps.visitors[name] = _tick.value;
+    _taps.visitors[name] = tick.value;
   }
 
   void _tapSky(Offset at) {
-    if (!_moving) return;
+    if (!isMoving || _tapCamper(at)) return;
     ref.read(soundsProvider).play(widget.skySound);
     _taps.sky
-      ..removeWhere((tap) => _tick.value - tap.tick > skyTapSteps)
-      ..add((tick: _tick.value, x: at.dx.floor(), y: at.dy.floor()));
+      ..removeWhere((tap) => tick.value - tap.tick > skyTapSteps)
+      ..add((tick: tick.value, x: at.dx.floor(), y: at.dy.floor()));
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final pixel = constraints.maxWidth / sceneWidth;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.backgroundOf(
-            RepaintBoundary(
-              child: CustomPaint(painter: _SkyPainter(widget, _tick, _taps)),
-            ),
-          ),
-          RepaintBoundary(
-            child: CustomPaint(painter: _GroundPainter(widget, _tick, _taps)),
-          ),
-          Semantics(
-            button: true,
-            label: 'Sky',
-            child: GestureDetector(
-              key: const ValueKey('sky'),
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (tap) => _tapSky(tap.localPosition / pixel),
-            ),
-          ),
-          for (final placed in widget.visitors)
-            Positioned.fromRect(
-              rect: _tapArea(placed, pixel),
-              child: Semantics(
-                button: true,
-                label: placed.visitor.label,
-                child: GestureDetector(
-                  key: ValueKey('visitor-${placed.visitor.name}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _tapVisitor(placed),
-                ),
+  Widget build(BuildContext context) {
+    final camper = ref.watch(camperArtProvider);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pixel = constraints.maxWidth / sceneWidth;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.backgroundOf(
+              RepaintBoundary(
+                child: CustomPaint(painter: _SkyPainter(widget, tick, _taps)),
               ),
             ),
-        ],
-      );
-    },
-  );
+            RepaintBoundary(
+              child: CustomPaint(
+                painter: _GroundPainter(widget, tick, _taps, _walk, camper),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: 'Sky',
+              child: GestureDetector(
+                key: const ValueKey('sky'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (tap) => _tapSky(tap.localPosition / pixel),
+              ),
+            ),
+            if (camper != null)
+              Positioned.fromRect(
+                rect: Rect.fromPoints(
+                  widget.homeArea.topLeft * pixel,
+                  widget.homeArea.bottomRight * pixel,
+                ),
+                child: Semantics(
+                  button: true,
+                  label: 'Home',
+                  child: GestureDetector(
+                    key: const ValueKey('home'),
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (tap) => _tapHome(
+                      widget.homeArea.topLeft + tap.localPosition / pixel,
+                    ),
+                  ),
+                ),
+              ),
+            for (final placed in widget.visitors)
+              Positioned.fromRect(
+                rect: _tapArea(placed, pixel),
+                child: Semantics(
+                  button: true,
+                  label: placed.visitor.label,
+                  child: GestureDetector(
+                    key: ValueKey('visitor-${placed.visitor.name}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _tapVisitor(placed),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// A visitor in its spot and one pixel around it.
@@ -277,7 +338,18 @@ class _SkyPainter extends _ScenePainter {
 
 /// In front of the home, with the visitors.
 class _GroundPainter extends _ScenePainter {
-  _GroundPainter(super._camp, super._tick, super._taps);
+  _GroundPainter(
+    super._camp,
+    super._tick,
+    super._taps,
+    this._walk,
+    this._camper,
+  );
+
+  final CamperWalk _walk;
+
+  /// Null until the records are loaded.
+  final CamperArt? _camper;
 
   @override
   List<SceneLayer> get _layers => _camp.ground;
@@ -285,16 +357,43 @@ class _GroundPainter extends _ScenePainter {
   @override
   void paint(Canvas canvas, Size size) {
     super.paint(canvas, size);
-    final tick = _tick.value;
+    var isCamperDue = _camper != null;
+    if (isCamperDue && _walk.isAsleep) _paintLight(canvas);
     for (final placed in _camp.visitors) {
+      // Whoever is lower in the scene is nearer.
+      if (isCamperDue && placed.spot.y + 16 > _walk.y) {
+        _paintCamper(canvas);
+        isCamperDue = false;
+      }
       final tapped = _taps.visitors[placed.visitor.name];
       placed
           .pose(
-            tick,
-            tapped == null ? null : tick - tapped,
+            _tick.value,
+            tapped == null ? null : _tick.value - tapped,
             isDark: _camp.time.isDark,
           )
           .draw(canvas);
     }
+    if (isCamperDue) _paintCamper(canvas);
   }
+
+  void _paintCamper(Canvas canvas) =>
+      _walk.paint(canvas, _tick.value, _camper!, isDark: _camp.time.isDark);
+
+  void _paintLight(Canvas canvas) {
+    final (right, down) = _camp.homeOffset ?? (0, 0);
+    canvas
+      ..save()
+      ..translate(right + 0.0, down + 0.0);
+    _camp.home.paintLight(
+      canvas,
+      SceneMoment(_tick.value, _camp.time),
+      isClose: _camp.homeOffset != null,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GroundPainter old) =>
+      super.shouldRepaint(old) || _camper != old._camper || _walk != old._walk;
 }

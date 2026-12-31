@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/color_picker.dart';
 import '../core/dates.dart';
-import '../core/palette.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -44,8 +44,9 @@ class _DayEditorState extends ConsumerState<DayEditor> {
   late final LogRepository _logs = ref.read(logRepositoryProvider);
   late DateTime _day = widget.day;
   final _note = TextEditingController();
-  final _hex = TextEditingController();
-  String? _hexError;
+
+  /// Goes up to empty the color field.
+  var _colorRound = 0;
 
   /// The note as last saved, to tell whether there is anything to save.
   var _savedNote = '';
@@ -70,15 +71,13 @@ class _DayEditorState extends ConsumerState<DayEditor> {
       Future.microtask(() => logs.setNote(id, day, note));
     }
     _note.dispose();
-    _hex.dispose();
     super.dispose();
   }
 
   void _loadNote() {
     _savedNote = _entry.note;
     _note.text = _savedNote;
-    _hex.clear();
-    _hexError = null;
+    _colorRound++;
   }
 
   void _saveNote() {
@@ -93,12 +92,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
       _day = day;
       _loadNote();
     });
-  }
-
-  void _setHex(String text) {
-    final hex = normalizeHex(text);
-    setState(() => _hexError = hex == null ? 'Use six digits: 5EAD42' : null);
-    if (hex != null) _setColor(hex);
   }
 
   void _setColor(String hex) {
@@ -118,8 +111,7 @@ class _DayEditorState extends ConsumerState<DayEditor> {
     setState(() {
       _savedNote = '';
       _note.clear();
-      _hex.clear();
-      _hexError = null;
+      _colorRound++;
     });
   }
 
@@ -230,33 +222,10 @@ class _DayEditorState extends ConsumerState<DayEditor> {
           ),
         ),
         const SizedBox(height: 12),
-        for (final MapEntry(key: shade, value: colors) in palette.entries)
-          Row(
-            children: [
-              SizedBox(width: 64, child: Text(shade, style: quietStyle)),
-              for (final hex in colors.values)
-                Expanded(
-                  child: _ColorDot(
-                    hex: hex,
-                    selected: hex == entry.color,
-                    onTap: () => _setColor(hex),
-                  ),
-                ),
-            ],
-          ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: 200,
-          child: TextField(
-            controller: _hex,
-            textAlign: TextAlign.center,
-            onSubmitted: _setHex,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Enter hex',
-              errorText: _hexError,
-            ),
-          ),
+        ColorPicker(
+          key: ValueKey(_colorRound),
+          selected: entry.color,
+          onPick: _setColor,
         ),
       ],
     ),
@@ -340,36 +309,6 @@ class _DayEditorState extends ConsumerState<DayEditor> {
           ),
         ),
       ],
-    ),
-  );
-}
-
-class _ColorDot extends StatelessWidget {
-  const _ColorDot({
-    required this.hex,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String hex;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    label: colorName(hex),
-    child: InkResponse(
-      key: ValueKey('color-$hex'),
-      radius: 24,
-      onTap: onTap,
-      child: SizedBox(
-        height: 44,
-        child: Center(
-          child: Swatch(color: hexColor(hex), size: 32, selected: selected),
-        ),
-      ),
     ),
   );
 }

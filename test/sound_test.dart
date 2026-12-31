@@ -197,7 +197,8 @@ void main() {
     await tester.ensureVisible(find.text('Gym'));
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
-    expect(player.played, [SoundEffect.tick, SoundEffect.fire]);
+    // The first quest brings a scarf.
+    expect(player.played, [SoundEffect.tick, SoundEffect.visitor]);
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
     expect(player.played.last, SoundEffect.untick);
@@ -205,7 +206,10 @@ void main() {
     await tester.tap(find.text('Camp'));
     await tester.pumpAndSettle();
     expect(player.played.last, SoundEffect.tap);
-    await tester.tap(find.byKey(const ValueKey('sky')));
+    await tester.tapAt(
+      tester.getTopRight(find.byKey(const ValueKey('sky'))) +
+          const Offset(-120, 160),
+    );
     expect(player.played.last, SoundEffect.star);
 
     await tester.tap(find.byTooltip('Profile and settings'));

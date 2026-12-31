@@ -124,6 +124,59 @@ void main() {
     expect(find.text('1 of 1'), findsOneWidget);
   });
 
+  testWidgets('the camper is dressed under Me, and quests bring more', (
+    tester,
+  ) async {
+    final store = await open(tester, {
+      'activities/gym': {'name': 'Gym'},
+      'routines/2027-01-04': {
+        'days': {
+          '1': ['gym'],
+        },
+      },
+    });
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Object? looks() => store.docs['profile/me']?['looks'];
+
+    await tap(find.text('Me'));
+    await tap(find.text('Scarf'));
+    expect(find.text('Your first quest brings a scarf.'), findsNWidgets(2));
+    expect(find.text('On'), findsNothing);
+
+    await tap(find.text('Hat'));
+    expect(find.text('Knitted'), findsNothing);
+    await tap(find.text('Turban'));
+    await tester.enterText(find.byType(TextField), '#12ab34');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(looks(), {'hat': 'turban', 'hatColor': '12AB34'});
+
+    await tap(find.text('Suit'));
+    expect(find.text('Enter hex'), findsNothing);
+    await tap(find.text('Frog'));
+    expect(find.text('Enter hex'), findsOneWidget);
+    await tap(find.text('Off'));
+    expect(looks(), containsPair('suit', 'none'));
+
+    await tap(find.text('Routine'));
+    await tap(find.text('Gym'));
+    expect(
+      find.text('You earned a scarf! Pick its color under Me.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tap(find.text('Me'));
+    await tap(find.text('Scarf'));
+    await tap(find.text('Off'));
+    expect(looks(), containsPair('scarf', 'off'));
+  });
+
   group('the guide', () {
     late File file;
 
@@ -139,10 +192,18 @@ void main() {
     testWidgets('opens once, and ends at the weekly routine', (tester) async {
       final seen = await openSeen(tester);
       expect(seen.value, isFalse);
-      await open(tester, null, null, seen);
+      final store = await open(tester, null, null, seen);
       expect(find.text('Welcome to camp'), findsOneWidget);
       expect(find.text('Have a camp? Sign in'), findsNothing);
       await tester.tap(find.text('Start a new camp'));
+      await tester.pumpAndSettle();
+      expect(find.text('This is you'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('color-83502F')));
+      await tester.pumpAndSettle();
+      expect(store.docs['profile/me'], {
+        'looks': {'skinColor': '83502F'},
+      });
+      await tester.tap(find.text("That's me"));
       await tester.pumpAndSettle();
       for (var i = 0; i < 3; i++) {
         await tester.tap(find.text('Next'));
@@ -173,6 +234,8 @@ void main() {
       tester.view.physicalSize = const Size(320, 568);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start a new camp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("That's me"));
       for (var i = 0; i < 3; i++) {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Next'));
@@ -209,7 +272,7 @@ void main() {
       await tester.tap(find.text('Have a camp? Sign in'));
       await tester.pumpAndSettle();
       expect(find.textContaining('has no camp yet'), findsOneWidget);
-      expect(find.text('Plan your week'), findsOneWidget);
+      expect(find.text('This is you'), findsOneWidget);
     });
   });
 

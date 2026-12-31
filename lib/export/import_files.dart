@@ -213,12 +213,9 @@ Map<String, _Check>? _kindOf(String path) => switch (path.split('/')) {
         value is Map &&
             value.length <= 100 &&
             value.values.every((price) => price is int && price >= 0),
-    'looks': (value) =>
-        value == null ||
-        value is Map &&
-            value.length <= 100 &&
-            value.values.every((look) => look is String && look.length <= 100),
+    'looks': _isLooks,
   },
+  ['profile', 'me'] => {'looks': _isLooks},
   _ => null,
 };
 
@@ -245,6 +242,12 @@ bool _isWithin(Object? value, int least, int most) =>
 
 bool _isTexts(Object? value, {int most = 1000}) =>
     value is List && value.length <= most && value.every((v) => v is String);
+
+bool _isLooks(Object? value) =>
+    value == null ||
+    value is Map &&
+        value.length <= 100 &&
+        value.values.every((look) => look is String && look.length <= 100);
 
 bool _isSession(Object? value) =>
     value is Map &&
