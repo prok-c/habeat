@@ -245,3 +245,55 @@ class SectionTitle extends StatelessWidget {
     ),
   );
 }
+
+/// One of a few choices side by side, with an optional quiet line below it.
+class PickButton extends StatelessWidget {
+  const PickButton(
+    this.text, {
+    super.key,
+    this.detail,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String text;
+  final String? detail;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.background : null;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: [text, ?detail].join(', '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: selected ? AppColors.gold : AppColors.emptyDay,
+        shape: const PixelBorder(notch: 3),
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            alignment: Alignment.center,
+            // Large text shrinks to fit, so that all stay side by side.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                children: [
+                  Text(text, style: TextStyle(color: color)),
+                  if (detail case final detail?)
+                    Text(detail, style: quietStyle.copyWith(color: color)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

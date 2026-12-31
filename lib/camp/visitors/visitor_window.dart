@@ -85,6 +85,6 @@ String _soFar(Milestone milestone, int amount) => switch (milestone.feat) {
     'Comes when your fire has burned for ${milestone.goal} days in a row. '
         'Your best so far is $amount.',
   Feat.quests =>
-    'Comes when you have done ${milestone.goal} quests. '
+    'Comes when you have done ${milestone.goal} quests and tasks. '
         'You have done $amount so far.',
 };

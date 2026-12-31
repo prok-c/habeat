@@ -8,6 +8,8 @@ import '../game/progress.dart';
 import '../logs/log_repository.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
+import '../tasks/task_models.dart';
+import '../tasks/task_repository.dart';
 import 'analytics.dart';
 
 /// Everything the graphs are drawn from.
@@ -20,6 +22,7 @@ class Records {
     required this.series,
     required this.sessions,
     required this.loggedDays,
+    this.tasks = const [],
   });
 
   final DateTime today;
@@ -31,6 +34,7 @@ class Records {
 
   /// How many logs have something on a day, by date key.
   final Map<String, int> loggedDays;
+  final List<Task> tasks;
 
   /// This year's Mood log and those before it.
   ScoreSeries get mood =>
@@ -41,12 +45,21 @@ class Records {
     var xp = sessions
         .where((session) => span.contains(DateTime.parse(session.date)))
         .fold(0, (sum, session) => sum + session.xp);
+    xp += tasksDone(span).fold(0, (sum, task) => sum + task.level.xp);
     for (final key in span.days.map(dateKey)) {
       xp += (done[key]?.length ?? 0) * xpPerActivity;
       xp += (loggedDays[key] ?? 0) * xpPerLoggedDay;
     }
     return xp;
   }
+
+  /// Tasks are only ever counted. They happen once, so they stay out of the
+  /// graphs of quests and of what lifts the mood.
+  List<Task> tasksDone(Span span) => [
+    for (final task in tasks)
+      if (task.doneOn case final day? when span.contains(DateTime.parse(day)))
+        task,
+  ];
 
   List<QuestDay> quests(Span span) =>
       questDays(routines: routines, done: done, span: span, today: today);
@@ -75,6 +88,7 @@ final recordsProvider = Provider<Records?>((ref) {
   final routines = ref.watch(routinesProvider).value;
   final done = ref.watch(doneProvider).value;
   final activities = ref.watch(activitiesProvider).value;
+  final tasks = ref.watch(tasksProvider).value;
   final logs = ref.watch(logsProvider).value;
   final sessions = ref.watch(focusSessionsProvider).value;
   final days = {
@@ -84,6 +98,7 @@ final recordsProvider = Provider<Records?>((ref) {
   if (routines == null ||
       done == null ||
       activities == null ||
+      tasks == null ||
       logs == null ||
       sessions == null ||
       days.containsValue(null)) {
@@ -107,5 +122,6 @@ final recordsProvider = Provider<Records?>((ref) {
     }),
     sessions: sessions,
     loggedDays: loggedDays,
+    tasks: tasks,
   );
 });

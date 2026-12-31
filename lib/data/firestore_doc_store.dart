@@ -23,6 +23,7 @@ class FirestoreDocStore implements DocStore {
     'activities',
     'routines',
     'routineDays',
+    'tasks',
     'focusDays',
     'profile',
     'timer',

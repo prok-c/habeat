@@ -40,12 +40,13 @@ There is no iPhone version yet.
 | You do this | You get this |
 | --- | --- |
 | Finish a quest | 10 XP |
+| Finish a one-time task | 5, 10 or 20 XP |
 | Fill in a day in a log | 5 XP |
 | Focus for 25 minutes | 2 XP |
 | Do at least half of your day's quests | Your fire burns another day |
 | Keep the fire going for 7 days | A spare log, which covers one missed day |
 | Keep the fire going for 3, 7, 14, 30 and 100 days | A rabbit, a fox, a hedgehog, an owl and a stag come to stay |
-| Finish 10, 100 and 500 quests in all | A cat, a squirrel and an elephant come to stay |
+| Finish 10, 100 and 500 quests and tasks in all | A cat, a squirrel and an elephant come to stay |
 
 You never lose XP, and days with nothing planned don't put your fire out.
 

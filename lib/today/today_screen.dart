@@ -14,11 +14,15 @@ import '../logs/log_form.dart';
 import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
 import '../profile/profile_button.dart';
-import '../routine/add_activity.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
 import '../sound/sound_effects.dart';
+import '../tasks/task_models.dart';
+import '../tasks/task_repository.dart';
+import '../tasks/task_tile.dart';
+import 'add_quest.dart';
+import 'tick_tile.dart';
 
 /// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
 class TodayScreen extends ConsumerStatefulWidget {
@@ -42,11 +46,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final routines = ref.watch(routinesProvider).value;
     final activities = ref.watch(activitiesProvider).value;
     final done = ref.watch(doneProvider).value;
+    final tasks = ref.watch(tasksProvider).value;
     final progress = ref.watch(progressProvider);
     if (logs == null ||
         routines == null ||
         activities == null ||
         done == null ||
+        tasks == null ||
         progress == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -56,7 +62,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final doneToday = done[dateKey(day)] ?? const {};
     final yearLogs = logs.where((log) => log.year == day.year).toList();
 
-    final finished = planned.where((a) => doneToday.contains(a.id)).length;
+    final shownTasks = tasksOn(tasks, day, withOpen: _daysAgo == 0);
+    final questCount = planned.length + shownTasks.length;
+    final finished =
+        planned.where((a) => doneToday.contains(a.id)).length +
+        shownTasks.where((task) => task.isDone).length;
     final text = Theme.of(context).textTheme;
 
     return ListView(
@@ -109,9 +119,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               _Fire(progress),
               SectionTitle(
                 'Quests',
-                trailing: planned.isEmpty
-                    ? null
-                    : '$finished of ${planned.length}',
+                trailing: questCount == 0 ? null : '$finished of $questCount',
                 // A change to the routine only counts from today on.
                 action: _daysAgo > 0
                     ? null
@@ -119,13 +127,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         tooltip: 'Add a quest',
                         onPressed: () => showDialog<void>(
                           context: context,
-                          builder: (_) =>
-                              AddActivity.onDays(weekday: day.weekday),
+                          builder: (_) => AddQuest(weekday: day.weekday),
                         ),
                         icon: const PixelIcon('add', color: AppColors.gold),
                       ),
               ),
-              if (planned.isEmpty && !routine.isEmpty)
+              if (questCount == 0 && !routine.isEmpty)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(4, 0, 4, 14),
                   child: Text(
@@ -136,12 +143,24 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               for (final activity in planned)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: _QuestTile(
-                    activity: activity,
-                    streak: progress.habits[activity.id]?.current ?? 0,
+                  child: TickTile(
+                    name: activity.name,
+                    detail: switch (progress.habits[activity.id]?.current) {
+                      final streak? when streak > 1 => '$streak in a row',
+                      _ => null,
+                    },
+                    xp: xpPerActivity,
                     done: doneToday.contains(activity.id),
-                    onFocus: _daysAgo == 0
-                        ? () => widget.onFocus(activity.id)
+                    // On earlier days there is nothing left to time.
+                    action: _daysAgo == 0
+                        ? IconButton(
+                            tooltip: 'Focus on ${activity.name}',
+                            onPressed: () => widget.onFocus(activity.id),
+                            icon: const PixelIcon(
+                              'focus',
+                              color: AppColors.quietText,
+                            ),
+                          )
                         : null,
                     onChanged: (value) {
                       ref
@@ -152,6 +171,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                           .setDone(day, activity.id, value);
                     },
                   ),
+                ),
+              for (final task in shownTasks)
+                Padding(
+                  key: ValueKey(task.id),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TaskTile(task, day: day),
                 ),
               Panel(
                 onTap: () => Navigator.push(
@@ -251,100 +276,14 @@ class _Fire extends StatelessWidget {
               progress.fedToday
                   ? 'The fire is burning'
                   : progress.fire.current == 0
-                  ? 'Do half your quests to light it'
-                  : 'Do half your quests to keep it lit',
+                  ? 'Do half your routine to light it'
+                  : 'Do half your routine to keep it lit',
               style: quietStyle,
             ),
           ],
         ),
       ),
     ],
-  );
-}
-
-class _QuestTile extends StatelessWidget {
-  const _QuestTile({
-    required this.activity,
-    required this.streak,
-    required this.done,
-    required this.onChanged,
-    required this.onFocus,
-  });
-
-  final Activity activity;
-  final int streak;
-  final bool done;
-  final ValueChanged<bool> onChanged;
-
-  /// Null on earlier days, when there is nothing left to time.
-  final VoidCallback? onFocus;
-
-  @override
-  Widget build(BuildContext context) => Panel(
-    onTap: () => onChanged(!done),
-    padding: const EdgeInsets.only(left: 16),
-    child: Row(
-      children: [
-        Expanded(
-          child: MergeSemantics(
-            child: Semantics(
-              checked: done,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      Swatch(
-                        color: done ? AppColors.green : null,
-                        child: done
-                            ? const PixelIcon(
-                                'check',
-                                size: 18,
-                                color: AppColors.background,
-                              )
-                            : null,
-                      ),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              activity.name,
-                              style: TextStyle(
-                                color: done ? AppColors.quietText : null,
-                              ),
-                            ),
-                            if (streak > 1)
-                              Text('$streak in a row', style: quietStyle),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '+$xpPerActivity',
-                        style: quietStyle.copyWith(
-                          color: done ? AppColors.green : AppColors.gold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (onFocus != null)
-          IconButton(
-            tooltip: 'Focus on ${activity.name}',
-            onPressed: onFocus,
-            icon: const PixelIcon('focus', color: AppColors.quietText),
-          )
-        else
-          const SizedBox(width: 16),
-      ],
-    ),
   );
 }
 

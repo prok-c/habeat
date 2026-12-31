@@ -367,6 +367,38 @@ void main() {
       expect(find.text('1 December 2027: no score'), findsOneWidget);
     });
 
+    testWidgets('one-time tasks are counted, and nothing more', (tester) async {
+      Fields task(String name, String? doneOn) => {
+        'name': name,
+        'level': 'easy',
+        'day': '2027-06-01',
+        'position': 1,
+        'doneOn': doneOn,
+      };
+      await open(tester, {
+        ...sampleRecords(today),
+        'tasks/a': task('Passport', '2027-06-30'),
+        'tasks/b': task('Gift', '2027-07-01'),
+        'tasks/c': task('Taxes', '2027-07-02'),
+        'tasks/d': task('Still open', null),
+      });
+      expect(find.text('You finished 2 tasks in this month.'), findsOne);
+      await tester.tap(find.text('Year'));
+      await tester.pumpAndSettle();
+      expect(find.text('You finished 3 tasks in this year.'), findsOne);
+      await tester.tap(find.text('What lifts your mood'));
+      await tester.pumpAndSettle();
+      for (final name in ['Passport', 'Gift', 'Taxes']) {
+        expect(find.textContaining(name), findsNothing);
+      }
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('June recap'));
+      await tester.pumpAndSettle();
+      expect(find.text('You finished 1 task in this month.'), findsOne);
+      expect(find.textContaining('Passport'), findsNothing);
+    });
+
     testWidgets('a finished month can be shared as a picture', (tester) async {
       await open(tester, sampleRecords(today));
       await tester.tap(find.text('June recap'));

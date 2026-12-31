@@ -10,26 +10,39 @@ import 'routine_repository.dart';
 /// Adds a new activity, or one used before, to the weekly routine.
 class AddActivity extends ConsumerStatefulWidget {
   /// To one [weekday].
-  const AddActivity({super.key, required this.weekday}) : picksDays = false;
+  const AddActivity({super.key, required this.weekday})
+    : picksDays = false,
+      name = null,
+      header = null;
 
   /// To the weekdays picked in the window, which starts with [weekday].
-  const AddActivity.onDays({super.key, required this.weekday})
-    : picksDays = true;
+  const AddActivity.onDays({
+    super.key,
+    required this.weekday,
+    this.name,
+    this.header,
+  }) : picksDays = true;
 
   final int weekday;
   final bool picksDays;
+
+  /// Holds the text when it has to outlive this window.
+  final TextEditingController? name;
+
+  /// Goes above the fields.
+  final Widget? header;
 
   @override
   ConsumerState<AddActivity> createState() => _AddActivityState();
 }
 
 class _AddActivityState extends ConsumerState<AddActivity> {
-  final _name = TextEditingController();
+  late final _name = widget.name ?? TextEditingController();
   late final _weekdays = {widget.weekday};
 
   @override
   void dispose() {
-    _name.dispose();
+    if (widget.name == null) _name.dispose();
     super.dispose();
   }
 
@@ -73,6 +86,7 @@ class _AddActivityState extends ConsumerState<AddActivity> {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ?widget.header,
           if (widget.picksDays) ...[
             const Text('Every', style: quietStyle),
             Wrap(

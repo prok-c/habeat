@@ -17,9 +17,10 @@ const records = {
     tags: Array(10).fill('t'),
     updatedAt: '2027-01-04T09:00:00Z',
   },
-  'activities/gym': { name: 'Gym' },
+  'activities/gym': { name: 'Gym', remindAt: '09:00', remindOn: { 6: '10:30', 7: null } },
   'routines/2027-01-04': { days: { 1: ['gym'] } },
   'routineDays/2027-01-04': { done: { gym: true } },
+  'tasks/passport': { name: 'Renew passport', level: 'hard', day: '2027-01-03', remindAt: '18:30', position: 1, doneOn: '2027-01-04' },
   'focusDays/2027-01-04': { sessions: { 1: { minutes: 25, activityId: null } } },
   'profile/score': { deletedDays: 2 },
   'profile/focus': { focus: 25, rest: 5 },
@@ -81,6 +82,26 @@ test('oversized and unknown data is refused', async () => {
   const many = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`a${i}`, 1]));
   await assertFails(setDoc(doc(me, 'users/me/profile/camp'), { bought: many }));
   await assertFails(setDoc(doc(me, 'users/me/profile/camp'), { looks: many }));
+  const gym = doc(me, 'users/me/activities/gym');
+  await assertSucceeds(setDoc(gym, { name: 'Gym', remindAt: null }));
+  await assertFails(setDoc(gym, { name: 'Gym', remindAt: '9:00' }));
+  const task = doc(me, 'users/me/tasks/a');
+  const passport = { name: 'Renew passport', level: 'hard', day: '2027-01-04', position: 1 };
+  for (const wrong of [
+    { name: 'n'.repeat(101) },
+    { level: 'epic' },
+    { position: '1' },
+    { day: null },
+    { remindAt: '24:00' },
+    { remindAt: 9 },
+    { doneOn: 'today' },
+    { extra: 1 },
+  ]) {
+    await assertFails(setDoc(task, { ...passport, ...wrong }));
+  }
+  await assertSucceeds(setDoc(task, passport));
+  await assertSucceeds(setDoc(task, { doneOn: '2027-01-04' }, { merge: true }));
+  await assertSucceeds(setDoc(task, { doneOn: null }, { merge: true }));
   await assertFails(setDoc(doc(me, 'users/me/elsewhere/a'), { a: 1 }));
   await assertFails(setDoc(doc(me, 'shared/a'), { a: 1 }));
 });

@@ -26,6 +26,10 @@ Map<String, String> exportFiles(Map<String, Fields> docs) {
             in (fields['done'] as Map? ?? const {}).entries) {
           if (value == true) routine.add([date, activity(key), 'Done', null]);
         }
+      case ['tasks', _]:
+        if (fields['doneOn'] case final date?) {
+          routine.add([date, fields['name'], 'Task', null]);
+        }
       case ['focusDays', final date]:
         for (final session in (fields['sessions'] as Map? ?? const {}).values) {
           final id = (session as Map)['activityId'];
