@@ -41,7 +41,9 @@ class SharePicture extends ConsumerStatefulWidget {
   final String name;
 
   /// Lays the picture out this wide and scales it to the screen, so that it
-  /// comes out the same on every phone. Null takes the width of the screen.
+  /// comes out the same on every phone. This needs a box with a height, in
+  /// which the whole picture and the button fit. Null takes the width there
+  /// is, and any height.
   final double? width;
   final Widget child;
 
@@ -84,11 +86,14 @@ class _SharePictureState extends ConsumerState<SharePicture> {
     final picture = RepaintBoundary(key: _picture, child: widget.child);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       spacing: 12,
       children: [
         if (widget.width case final width?)
-          FittedBox(
-            child: SizedBox(width: width, child: picture),
+          Flexible(
+            child: FittedBox(
+              child: SizedBox(width: width, child: picture),
+            ),
           )
         else
           picture,
