@@ -1,6 +1,6 @@
 # Development
 
-Habeat is a Flutter app, for Android first and iPhone later.
+Habeat is a Flutter app for Android and iPhone.
 
 ## Run it
 
@@ -145,6 +145,37 @@ it the fire for the coming days too, as it will be if nothing more gets done (`f
 in `lib/game/progress.dart`). The widget is one picture, drawn for its size in
 `StreakPicture.kt`.
 
+## iPhone
+
+The same app, with these differences:
+
+- Reminders and the timer are plain notifications (`lib/core/iphone_notices.dart`), because an
+  iPhone draws them itself and starts no code of the app for them. **Mark done** opens the
+  app. It keeps at most 64 at once, so the plan is cut off after 60 cards.
+- `just_audio` plays the effects too (`iphone_sound_player.dart`).
+- People can also sign in with Apple, which its rules ask of any app that offers Google. That
+  camp opens only on iPhones, as Android has no Apple button.
+- There is no streak widget.
+- There is no UAT app. TestFlight takes that place, but it is the real app, with real records.
+
+Cloud saving stays off until the iPhone app is registered in Firebase and `_iphone` in
+`lib/account/firebase_config.dart` is filled in.
+
+No Mac is needed. Each pull request builds the app on GitHub's Macs and opens it on a simulated
+iPhone; the picture is attached to its CI run as `habeat-iphone-picture`. To send what is on
+`main` to TestFlight, run the
+[TestFlight](https://github.com/prok-c/habeat/actions/workflows/testflight.yml) workflow. It
+needs an App Store Connect API key of the role Admin, in these repository secrets:
+
+| Secret | Holds |
+| --- | --- |
+| `APPLE_KEY` | The whole text of the `.p8` file |
+| `APPLE_KEY_ID` | The key's ID |
+| `APPLE_ISSUER_ID` | The issuer ID above the list of keys |
+| `APPLE_TEAM_ID` | The team ID, under Membership details |
+
+Its build numbers are its own and have nothing to do with Android's.
+
 ## Test people
 
 `test_data` has people at different stages, such as a streak of 7 or 400 days. Get a file
@@ -176,7 +207,8 @@ short sounds faster. To add a background sound, write it so that its end runs in
 start, then name it in `Track` and `Background`.
 
 Sound settings stay on the phone and aren't synced. The timer's alerts are played by
-Android, from `android/app/src/main/res/raw`. Android keeps the first sound it gets for
+Android, from `android/app/src/main/res/raw`. iPhone has
+its own copies in `ios/Runner`. Android keeps the first sound it gets for
 an alert, so a new one needs a new channel id in `TimerNotice.kt`.
 
 ## UAT and production

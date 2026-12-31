@@ -86,5 +86,5 @@ class AndroidReminders implements ReminderPhone {
   Stream<void> get tapped => _phone.tapped;
 }
 
-/// Null where cards can't be shown, as on iPhone and in tests.
+/// Null where cards can't be shown, as in some tests.
 final reminderPhoneProvider = Provider<ReminderPhone?>((ref) => null);

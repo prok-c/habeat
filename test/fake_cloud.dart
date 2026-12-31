@@ -13,9 +13,13 @@ class FakeCloud implements Cloud {
   var silent = false;
 
   static const me = Account(uid: 'me', email: 'me@example.com');
+  static const meAtApple = Account(uid: 'me', email: '', way: SignInWay.apple);
 
   @override
   Account? account;
+
+  @override
+  List<SignInWay> ways = const [SignInWay.google];
 
   @override
   Future<void> signOut() async => account = null;
@@ -24,9 +28,9 @@ class FakeCloud implements Cloud {
   var confirms = true;
 
   @override
-  Future<Account> signIn() async {
+  Future<Account> signIn(SignInWay way) async {
     await confirmIdentity();
-    return account = me;
+    return account = way == SignInWay.google ? me : meAtApple;
   }
 
   @override

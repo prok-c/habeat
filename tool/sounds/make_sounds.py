@@ -21,6 +21,7 @@ EFFECTS = ROOT / "assets/sounds"
 MUSIC = ROOT / "assets/music"
 RECORDINGS = Path(__file__).resolve().parent / "recordings"
 ALERTS = ROOT / "android/app/src/main/res/raw"
+IPHONE_ALERTS = ROOT / "ios/Runner"
 RATE = 44100
 
 random = np.random.default_rng(7)
@@ -580,7 +581,10 @@ if __name__ == "__main__":
     for effect, peak in EFFECT_PEAKS.items():
         write(effect(), EFFECTS / f"{effect.__name__}.wav", peak, "-ar", "22050")
     for alert in (focus_done, break_over):
-        write(alert(), ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
+        sound = alert()
+        write(sound, ALERTS / f"{alert.__name__}.ogg", 0.85, "-c:a", "libvorbis", "-q:a", "5")
+        # iPhones take only a few formats for alerts, and this one is the safest.
+        write(sound, IPHONE_ALERTS / f"{alert.__name__}.caf", 0.85, "-c:a", "pcm_s16le")
     # The three noises differ in peak, so that they are equally loud.
     for song, peak in (
         (morning, 0.8), (night, 0.6), (campfire, 0.7),

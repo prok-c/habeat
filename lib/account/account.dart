@@ -7,11 +7,26 @@ import '../core/today.dart';
 import '../data/doc_store.dart';
 import 'combine.dart';
 
+/// Whose account to sign in with.
+enum SignInWay {
+  google('Google'),
+  apple('Apple');
+
+  const SignInWay(this.label);
+
+  final String label;
+}
+
 class Account {
-  const Account({required this.uid, required this.email});
+  const Account({
+    required this.uid,
+    required this.email,
+    this.way = SignInWay.google,
+  });
 
   final String uid;
   final String email;
+  final SignInWay way;
 }
 
 /// Google ended its prompt without an account. Either the person backed out, or
@@ -32,13 +47,16 @@ abstract interface class Cloud {
   /// Who is signed in on this phone, also when offline.
   Account? get account;
 
+  /// The ways to sign in on this phone. Never empty.
+  List<SignInWay> get ways;
+
   /// Throws [GoogleStopped] when Google's prompt ends without an account.
-  Future<Account> signIn();
+  Future<Account> signIn(SignInWay way);
 
   /// Also removes the records from this phone. They stay in the cloud.
   Future<void> signOut();
 
-  /// Asks for the Google account again, as deleting an account needs.
+  /// Asks for the Google or Apple account again, as deleting an account needs.
   /// Throws [GoogleStopped] when that doesn't happen.
   Future<void> confirmIdentity();
 
@@ -122,9 +140,9 @@ class AccountKeeper extends Notifier<Account?> {
   }
 
   /// Adds what is on this phone to what is in the account.
-  Future<SignedIn> signIn() async {
+  Future<SignedIn> signIn([SignInWay way = SignInWay.google]) async {
     final local = ref.read(localStoreProvider);
-    final account = await _cloud.signIn();
+    final account = await _cloud.signIn(way);
     final SignedIn found;
     try {
       // With nothing to add there is no need to wait for every record.

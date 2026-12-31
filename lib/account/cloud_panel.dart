@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../data/trial.dart';
 import 'account.dart';
 import 'sign_in.dart';
+import 'sign_in_button.dart';
 import 'start_fresh.dart';
 
 /// Signing in and out, and starting over. Only the last when there is no
@@ -71,11 +72,12 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete your account?'),
-        content: const Text(
+        content: Text(
           'This deletes your account and all your logs, routines, streaks and '
           "XP, online and on this phone. It can't be undone. To keep a copy, "
           'export your records first.\n\n'
-          "Google will ask you to confirm it's you.",
+          "${ref.read(accountProvider)!.way.label} will ask you to confirm it's "
+          'you.',
         ),
         actions: [
           TextButton(
@@ -100,9 +102,9 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
       );
   }
 
-  Future<void> _signIn() async {
+  Future<void> _signIn(SignInWay way) async {
     setState(() => _busy = true);
-    await signIn(context, ref);
+    await signIn(context, ref, way);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -129,7 +131,8 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
             ),
       child: const Text('Start fresh'),
     );
-    if (ref.watch(cloudProvider) == null) {
+    final cloud = ref.watch(cloudProvider);
+    if (cloud == null) {
       return Padding(
         padding: const EdgeInsets.only(top: 20),
         child: startFresh,
@@ -143,24 +146,29 @@ class _CloudPanelState extends ConsumerState<CloudPanel> {
         Text(
           account == null
               ? 'Sign in to keep your camp when you change phones.'
+              : account.email.isEmpty
+              ? 'Saving to your ${account.way.label} account'
               : 'Saving to ${account.email}',
           style: quietStyle,
         ),
         const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : () => account == null
-                    ? _signIn()
-                    : _run(_signOut, "Couldn't sign out. Please try again."),
-          child: Text(
-            _busy
-                ? 'One moment...'
-                : account == null
-                ? 'Sign in with Google'
-                : 'Sign out',
-          ),
-        ),
+        if (account != null || _busy)
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _run(_signOut, "Couldn't sign out. Please try again."),
+            child: Text(_busy ? 'One moment...' : 'Sign out'),
+          )
+        else ...[
+          for (final (index, way) in cloud.ways.indexed) ...[
+            if (index > 0) const SizedBox(height: 8),
+            SignInButton(way, onPressed: () => _signIn(way)),
+          ],
+          if (cloud.ways.length > 1) ...[
+            const SizedBox(height: 8),
+            const Text(sameWayNote, style: quietStyle),
+          ],
+        ],
         const SizedBox(height: 8),
         Wrap(
           alignment: WrapAlignment.spaceEvenly,

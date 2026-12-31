@@ -267,6 +267,30 @@ void main() {
       expect(find.text('Study'), findsOneWidget);
     });
 
+    testWidgets('asks on iPhone which account to sign in with', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final cloud = FakeCloud()
+        ..ways = const [SignInWay.apple, SignInWay.google];
+      await cloud.storeOf(FakeCloud.me).upload(study);
+      await open(tester, null, cloud, await openSeen(tester));
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Have a camp? Sign in'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome to camp'), findsOneWidget);
+
+      await tester.tap(find.text('Have a camp? Sign in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign in with Apple'));
+      await tester.pumpAndSettle();
+      expect(cloud.account, FakeCloud.meAtApple);
+      expect(find.text('Welcome back!'), findsOneWidget);
+    });
+
     testWidgets('goes on when the account has no camp', (tester) async {
       await open(tester, null, FakeCloud(), await openSeen(tester));
       await tester.tap(find.text('Have a camp? Sign in'));
@@ -741,6 +765,22 @@ void main() {
     await tester.tap(find.text('Logs').last);
     await tester.pumpAndSettle();
     expect(find.text('Study'), findsNothing);
+  });
+
+  testWidgets('on iPhone people sign in with Apple or Google', (tester) async {
+    final cloud = FakeCloud()..ways = const [SignInWay.apple, SignInWay.google];
+    await open(tester, study, cloud);
+    await tester.tap(find.byTooltip('Profile and settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    await tester.tap(find.text('Sign in with Apple'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saving to your Apple account'), findsOneWidget);
+    await tester.ensureVisible(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Apple will ask you'), findsOneWidget);
   });
 
   testWidgets('records can be exported and the account deleted', (
