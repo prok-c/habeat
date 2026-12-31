@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,9 +29,9 @@ class VisitorPicker extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Your camp has room for $maxAtCamp visitors. '
+            'Your camp has room for ${ref.read(roomAtCampProvider)} visitors. '
             'Hold one to send it away first.',
           ),
         ),
@@ -48,7 +50,9 @@ class VisitorPicker extends ConsumerWidget {
           'Visitors',
           trailing: arrived.isEmpty
               ? null
-              : '${here.length} of $maxAtCamp at camp',
+              : '${here.length} of '
+                    '${min(arrived.length, ref.watch(roomAtCampProvider))} '
+                    'at camp',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),

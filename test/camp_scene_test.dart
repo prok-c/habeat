@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/camp/camp_scene.dart';
 import 'package:habeat/camp/camp_time.dart';
+import 'package:habeat/camp/scene/home.dart';
+import 'package:habeat/camp/scene/scene_layer.dart';
+import 'package:habeat/camp/scene/tall_scene.dart';
 import 'package:habeat/camp/scene/terrain.dart';
 import 'package:habeat/camp/visitors/all_visitors.dart';
 import 'package:habeat/camp/visitors/spot.dart';
@@ -152,6 +155,53 @@ void main() {
     expect([for (final p in placed) p.spot], [_Bare.rock, Spot.meadow]);
   });
 
+  test('every visitor has a place of its own in the clearing', () {
+    const scene = ForestClearing();
+    final placed = placeInTall(
+      allVisitors,
+      roof: const Tent().closeRoof,
+      scene: scene,
+    );
+    // Those in front are drawn over those behind.
+    final rows = [for (final p in placed) p.spot.y];
+    expect(rows, [...rows]..sort());
+    // Only the owl has none, so it perches on the tent.
+    expect(
+      [
+        for (final p in placed)
+          if (!scene.places.containsKey(p.visitor.name)) p.visitor.name,
+      ],
+      ['owl'],
+    );
+    final areas = [
+      for (final p in placed)
+        Rect.fromLTWH(p.spot.x + 0.0, p.spot.y + 0.0, 16, 16),
+    ];
+    final view = Rect.fromLTRB(
+      0,
+      scene.height - scene.leastHeight + 0.0,
+      sceneWidth + 0.0,
+      scene.height + 0.0,
+    );
+    for (final (i, area) in areas.indexed) {
+      expect(view.contains(area.topLeft), isTrue);
+      expect(area.bottom, lessThan(view.bottom));
+      expect(area.right, lessThanOrEqualTo(view.right));
+      for (final other in areas.skip(i + 1)) {
+        expect(area.overlaps(other), isFalse);
+      }
+    }
+    for (final p in placed) {
+      final last = p.visitor.move.pose(
+        p.visitor.move.steps(p.spot) - 1,
+        p.spot,
+      );
+      if (p.visitor is Squirrel) {
+        expect(last.behind!.y + last.behind!.art!.height - 1, p.spot.floor);
+      }
+    }
+  });
+
   test('those sent away stay out of the scene', () {
     List<String> names(Iterable<String> arrived, Iterable<String> away) => [
       for (final v in visitorsAtCamp(arrived, away)) v.name,
@@ -165,6 +215,11 @@ void main() {
       'stag',
       'rabbit',
     ]);
+    // There is room for all of them in a tall scene.
+    expect(
+      visitorsAtCamp(visitors.keys, [], room: allVisitors.length),
+      hasLength(allVisitors.length),
+    );
     // Sent away on another phone, but not here yet.
     expect(names(['fox'], ['stag']), ['fox']);
   });

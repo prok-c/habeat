@@ -1,11 +1,12 @@
 import '../../core/pixel_art.dart';
 import '../../sound/sound_effects.dart';
+import '../scene/tall_scene.dart';
 import '../scene/terrain.dart';
 import 'pose.dart';
 import 'spot.dart';
 import 'tap_move.dart';
 
-/// How many visitors fit in the scene.
+/// How many visitors fit in a wide scene.
 const maxAtCamp = 3;
 
 /// An animal that comes to stay after a milestone, and has a move of its own for
@@ -57,6 +58,25 @@ List<VisitorAtSpot> placeVisitors(
         final spot => terrain.spotFor(spot),
       }),
   ];
+}
+
+/// Gives each visitor its own place in a tall scene, the farthest one first. The
+/// one without a place gets the [roof], as it is in the wide scene.
+List<VisitorAtSpot> placeInTall(
+  Iterable<Visitor> visitors, {
+  required Spot roof,
+  required TallScene scene,
+}) {
+  final (right, down) = scene.homeOffset;
+  final onHome = Spot(
+    x: roof.x + right,
+    y: roof.y + down,
+    leavesRight: roof.leavesRight,
+  );
+  return [
+    for (final visitor in visitors)
+      VisitorAtSpot(visitor, scene.places[visitor.name] ?? onHome),
+  ]..sort((a, b) => a.spot.y.compareTo(b.spot.y));
 }
 
 /// Steps a visitor is startled for before it makes its move.

@@ -26,6 +26,24 @@ abstract interface class SceneLayer {
   void paint(Canvas canvas, SceneMoment now);
 }
 
+/// Another layer in another place. Taps stay where they were.
+class Moved implements SceneLayer {
+  const Moved(this.layer, this.x, this.y);
+
+  final SceneLayer layer;
+  final int x;
+  final int y;
+
+  @override
+  void paint(Canvas canvas, SceneMoment now) {
+    canvas
+      ..save()
+      ..translate(x + 0.0, y + 0.0);
+    layer.paint(canvas, now);
+    canvas.restore();
+  }
+}
+
 final _paint = Paint()..isAntiAlias = false;
 
 /// A row of [width] pixels.

@@ -53,14 +53,16 @@ class Campfire implements SceneLayer {
 
 /// Fireflies drift over the grass after dark.
 class Fireflies implements SceneLayer {
-  const Fireflies();
+  const Fireflies({this.places = _usual});
 
-  static const _places = [(12, 55), (25, 64), (100, 60), (115, 55)];
+  final List<(int, int)> places;
+
+  static const _usual = [(12, 55), (25, 64), (100, 60), (115, 55)];
 
   @override
   void paint(Canvas canvas, SceneMoment now) {
     if (!now.time.isDark) return;
-    for (final (i, (x, y)) in _places.indexed) {
+    for (final (i, (x, y)) in places.indexed) {
       final phase = (now.tick + i * 17) % 56;
       if (phase > 26) continue;
       dot(

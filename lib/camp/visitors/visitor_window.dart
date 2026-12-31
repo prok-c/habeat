@@ -31,7 +31,7 @@ class _VisitorWindow extends ConsumerWidget {
     final hasArrived = progress.arrivedVisitors.contains(visitor.name);
     final here = {for (final v in ref.watch(atCampProvider)) v.name};
     final isHere = here.contains(visitor.name);
-    final isFull = !isHere && here.length == maxAtCamp;
+    final isFull = !isHere && here.length >= ref.watch(roomAtCampProvider);
     return AlertDialog(
       title: Text(visitor.label, textAlign: TextAlign.center),
       scrollable: true,
