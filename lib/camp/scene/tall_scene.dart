@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../camp_time.dart';
 import '../visitors/spot.dart';
+import 'camp_ways.dart';
 import 'campfire.dart';
 import 'scene_layer.dart';
 import 'sky.dart';
@@ -33,6 +34,12 @@ abstract class TallScene {
   /// Where each visitor is, by name. There is room for all of them. One without
   /// a place of its own perches on the home.
   Map<String, Spot> get places;
+
+  /// Where the camper walks. Without ways of its own it stays at its door.
+  CampWays get ways {
+    final (right, down) = homeOffset;
+    return CampWays.atDoor(39 + right, 64 + down, roof: 33 + down);
+  }
 }
 
 /// The forest's clearing, with a pond that has room for more.
@@ -75,6 +82,58 @@ class ForestClearing extends TallScene {
     'elephant': Spot(x: 90, y: 162, leavesRight: true),
     'rabbit': Spot(x: 62, y: 182, leavesRight: true),
   };
+
+  @override
+  CampWays get ways => const CampWays({
+    'door': CampPlace(41, 129, ['path', 'stump']),
+    'stump': CampPlace(
+      21,
+      131,
+      ['door', 'flowers'],
+      move: PlaceMove.greets,
+      visitor: 'squirrel',
+      facesRight: false,
+    ),
+    'path': CampPlace(49, 139, ['door', 'bend', 'flowers'], isStop: false),
+    'flowers': CampPlace(
+      31,
+      150,
+      ['path', 'stump', 'grass'],
+      move: PlaceMove.smellsFlowers,
+      facesRight: false,
+    ),
+    'bend': CampPlace(
+      62,
+      150,
+      ['path', 'shore', 'fire'],
+      move: PlaceMove.greets,
+      visitor: 'cat',
+      facesRight: false,
+    ),
+    'fire': CampPlace(67, 143, ['bend'], move: PlaceMove.sitsByFire),
+    'grass': CampPlace(
+      36,
+      172,
+      ['flowers', 'shore'],
+      move: PlaceMove.greets,
+      visitor: 'hedgehog',
+      facesRight: false,
+    ),
+    'shore': CampPlace(68, 167, [
+      'bend',
+      'pond',
+      'south',
+      'grass',
+    ], isStop: false),
+    'pond': CampPlace(79, 178, ['shore'], move: PlaceMove.splashes),
+    'south': CampPlace(
+      52,
+      196,
+      ['shore'],
+      move: PlaceMove.greets,
+      visitor: 'rabbit',
+    ),
+  }, roof: 98);
 
   static const _stars = [
     (8, 24), (17, 31), (23, 12), (29, 38), (36, 27), (41, 8), (47, 33), //

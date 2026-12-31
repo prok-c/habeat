@@ -6,6 +6,8 @@ import '../account/sign_in.dart';
 import '../account/sign_in_button.dart';
 import '../core/pixel.dart';
 import '../core/theme.dart';
+import '../me/camper_picture.dart';
+import '../me/quick_look.dart';
 import '../routine/routine_screen.dart';
 
 const _steps = [
@@ -14,6 +16,12 @@ const _steps = [
     'Welcome to camp',
     'Your habits keep a campfire burning. Keep it lit for 3 days and a '
         'rabbit comes to stay. Others follow later.',
+  ),
+  (
+    CamperPicture(size: 168),
+    'This is you',
+    'You live at camp now. Pick your colors. There is more to wear under Me, '
+        'and your first quests bring something too.',
   ),
   (
     PixelIcon('routine', size: 120, color: AppColors.green),
@@ -40,6 +48,9 @@ const _steps = [
         'change phones, tap this icon in the top left and sign in.',
   ),
 ];
+
+/// The step on which the person picks how their camper looks.
+const _lookStep = 1;
 
 /// How the app works, in a few steps. It opens by itself the first time.
 class GuideScreen extends ConsumerStatefulWidget {
@@ -99,7 +110,13 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
               ),
             )
           : setState(() => _step++),
-      child: Text(isLast ? 'Plan my week' : 'Next'),
+      child: Text(
+        isLast
+            ? 'Plan my week'
+            : _step == _lookStep
+            ? "That's me"
+            : 'Next',
+      ),
     ),
     TextButton(
       onPressed: () => Navigator.pop(context),
@@ -134,6 +151,10 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(text, textAlign: TextAlign.center),
+                        if (_step == _lookStep) ...const [
+                          SizedBox(height: 16),
+                          QuickLook(),
+                        ],
                       ],
                     ),
                   ),

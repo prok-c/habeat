@@ -18,6 +18,7 @@ flutter run --flavor uat
 | --- | --- |
 | `lib/today`, `lib/focus`, `lib/logs`, `lib/routine`, `lib/tasks`, `lib/camp`, `lib/saves` | One feature each: screens, and where needed models and a repository |
 | `lib/game` | The rules for score and streaks |
+| `lib/me` | The camper, the little person who stands for the one using the app: its clothes, its drawings and the Me tab |
 | `lib/analytics` | The graphs, opened from the profile page and the end of the Routine and Logs tabs. `analytics.dart` holds the sums, `charts.dart` the drawing |
 | `lib/data` | `DocStore`, the only boundary to storage. One implementation is a file on the phone, the other Firestore |
 | `lib/profile` | The profile page, with the account and settings. Analytics opens from here |
@@ -47,10 +48,21 @@ place, and the tent is drawn over it by `scene/home.dart`, so others can take th
 
 The Camp tab fills the screen with the `TallScene` of the terrain, such as the clearing in
 `scene/tall_scene.dart`. In it every visitor has a place of its own, so a new visitor needs one in
-`places`. `tall_camp.dart` puts the details on a sheet below it. The Routine tab and the
-postcard show the wide scene, with the latest three visitors. A terrain without a tall scene has the
+`places`. `tall_camp.dart` puts the details on a sheet below it. The Routine tab
+shows the wide scene, with the latest three visitors. A terrain without a tall scene has the
 wide one on the Camp tab too. To see the camp on several phones, run
 `flutter test test/tall_camp_test.dart --dart-define=PICTURES=/tmp/camp`.
+
+The camper is drawn from layers of text in `me/camper_rows.dart`, put together by
+`me/camper_art.dart`. Only one color is stored for each part, and its shade is worked out, so any
+color works. To add a suit, draw its ears there, name it in `Suit` and list it in `_suits`. Hair
+and hats work the same way. What the first quests bring is in `Gift`, and is worked out from the
+records like the visitors are.
+
+`camp/camper_walk.dart` decides where it goes, one step at a time. The places and the paths
+between them belong to the scene (`ways` in `TallScene`, `wideWays` for the wide one), so a new
+tall scene should name its own. Without them the camper stays at its door. A home with a light
+inside while it sleeps draws that in `paintLight`.
 
 A milestone is an amount of a `Feat`: the best streak, or a total such as quests done.
 For a new kind of total, add it to `Feat` and give `computeProgress` the days on which it
@@ -62,8 +74,9 @@ the fire. It earns XP by its `TaskLevel` and counts as a quest for the animals.
 The score is worked out from the records each time (`lib/game/progress.dart`),
 never stored.
 
-`camp/postcard` is the picture behind "Share my camp": the live scene with a badge for each
-visitor that has arrived, so a new visitor gets one by itself. `share/share_picture.dart` turns
+`camp/postcard` is the picture behind "Share my camp": the live camp with a badge for
+each visitor that has arrived, so a new visitor gets one by itself. `tall_postcard.dart` shows a
+whole tall scene and `postcard.dart` a wide one, for terrains without a tall scene. `share/share_picture.dart` turns
 any widget into a PNG and shares it; the monthly recap uses it too.
 
 ## Storage
@@ -76,6 +89,7 @@ Signing in moves the records to Firestore, under that person's own user ID.
 Firestore keeps its own copy on the phone, so the app still works offline.
 
 What is on the phone is always added to what is in the account (`lib/account/combine.dart`).
+Only the camper isn't combined: the account's keeps its clothes.
 The same quest or log made in both places becomes one, by its name. From that day on each
 weekday has the quests of both. A new kind of record that names a quest by its id has to be
 handled there too. Habeat UAT has no accounts, so only the tests and the real app show this.

@@ -3,9 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habeat/account/account.dart';
+import 'package:habeat/camp/camp_look.dart';
 import 'package:habeat/camp/camp_screen.dart';
 import 'package:habeat/camp/camp_time.dart';
+import 'package:habeat/camp/postcard/tall_postcard.dart';
 import 'package:habeat/camp/postcard/visitor_badge.dart';
+import 'package:habeat/camp/scene/terrain.dart';
 import 'package:habeat/core/dates.dart';
 import 'package:habeat/core/theme.dart';
 import 'package:habeat/core/today.dart';
@@ -14,15 +17,38 @@ import 'package:habeat/game/progress.dart';
 import 'package:habeat/share/share_picture.dart';
 import 'package:material_ui/material_ui.dart';
 
+class _OnlyWide extends Terrain {
+  const _OnlyWide();
+
+  @override
+  Color skyColor(CampTime time) => const Forest().skyColor(time);
+
+  @override
+  ImageProvider backdrop(CampTime time) => const Forest().backdrop(time);
+}
+
+class _WideLook extends CampLook {
+  const _WideLook();
+
+  @override
+  Terrain get terrain => const _OnlyWide();
+}
+
 void main() {
   final today = DateTime(2027, 7, 21);
   final shared = <(String, Uint8List)>[];
 
   /// Opens the postcard after [days] days with [quests] quests on each.
-  Future<void> open(WidgetTester tester, int days, {int quests = 1}) async {
+  Future<void> open(
+    WidgetTester tester,
+    int days, {
+    int quests = 1,
+    CampLook look = const CampLook(),
+    Size size = const Size(360, 4000),
+  }) async {
     shared.clear();
     tester.view
-      ..physicalSize = const Size(360, 4000)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final ids = [for (var i = 0; i < quests; i++) 'quest$i'];
@@ -44,6 +70,7 @@ void main() {
           cloudProvider.overrideWithValue(null),
           todayProvider.overrideWithValue(today),
           campTimeProvider.overrideWithValue(CampTime.night),
+          campLookProvider.overrideWithValue(look),
           sharePictureProvider.overrideWithValue(
             (name, png) async => shared.add((name, png)),
           ),
@@ -59,15 +86,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Camp details'));
-    await tester.pumpAndSettle();
+    if (look.terrain.tall != null) {
+      await tester.tap(find.byTooltip('Camp details'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Share my camp'));
     await tester.pumpAndSettle();
   }
 
   List<String> badges(WidgetTester tester) => [
-    for (final badge in tester.widgetList<VisitorBadge>(
-      find.byType(VisitorBadge),
+    for (final badge in tester.widgetList<TinyVisitorBadge>(
+      find.byType(TinyVisitorBadge),
     ))
       badge.visitor.name,
   ];
@@ -99,7 +128,44 @@ void main() {
     await tester.pumpAndSettle();
     final (name, png) = shared.single;
     expect(name, 'habeat-camp-2027-07-21.png');
-    // The same width on every phone.
-    expect(ByteData.sublistView(png).getUint32(16), 1170);
+    // The size of a story, whatever the phone.
+    final header = ByteData.sublistView(png);
+    expect((header.getUint32(16), header.getUint32(20)), (1170, 2082));
+  });
+
+  testWidgets('the picture has every animal at camp, not the latest three', (
+    tester,
+  ) async {
+    await open(tester, 100, quests: 5);
+    for (final name in visitors.keys) {
+      expect(
+        find.descendant(
+          of: find.byType(TallPostcard),
+          matching: find.byKey(ValueKey('visitor-$name')),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('the picture and the button fit on a small phone', (
+    tester,
+  ) async {
+    await open(tester, 100, quests: 5, size: const Size(360, 640));
+    final button = find.text('Share as a picture');
+    expect(tester.getRect(button).bottom, lessThan(640));
+    expect(
+      tester.getRect(find.byType(TallPostcard)).bottom,
+      lessThan(tester.getRect(button).top),
+    );
+  });
+
+  testWidgets('a camp without a tall scene shares the wide one', (
+    tester,
+  ) async {
+    await open(tester, 7, look: const _WideLook());
+    expect(find.byType(TallPostcard), findsNothing);
+    expect(find.text('7 nights by the fire'), findsOneWidget);
+    expect(find.byType(VisitorBadge), findsNWidgets(2));
   });
 }
