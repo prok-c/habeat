@@ -41,8 +41,7 @@ const iphoneProject = FirebaseProject(
     projectId: 'habeat-mobile',
     storageBucket: 'habeat-mobile.firebasestorage.app',
     iosBundleId: 'io.github.prokc.habeat',
-    iosClientId:
-        '67901106178-814thso2udrbbtt19jttf65qmnc1mjq1.apps.googleusercontent.com',
+    iosClientId: '67901106178-814thso2udrbbtt19jttf65qmnc1mjq1.apps.googleusercontent.com',
   ),
   googleServerClientId:
       '67901106178-72qsvearb95acge3vkr0an15e141q4r2.apps.googleusercontent.com',
