@@ -31,9 +31,21 @@ const _production = FirebaseProject(
       '67901106178-72qsvearb95acge3vkr0an15e141q4r2.apps.googleusercontent.com',
 );
 
-/// The same project for iPhone. Null until the iPhone app is registered in it.
-/// Its `iosClientId` also goes into `ios/Runner/Info.plist`, turned around.
-const FirebaseProject? _iphone = null;
+/// The same project for iPhone. `iosClientId` is also in
+/// `ios/Runner/Info.plist`, turned around, so that Google can lead back here.
+const iphoneProject = FirebaseProject(
+  options: FirebaseOptions(
+    apiKey: 'AIzaSyDb2d4EUCTuPveOGXOdrvDqlKvNwF09L4E',
+    appId: '1:67901106178:ios:fbb977b5b95a2754ee5f1b',
+    messagingSenderId: '67901106178',
+    projectId: 'habeat-mobile',
+    storageBucket: 'habeat-mobile.firebasestorage.app',
+    iosBundleId: 'io.github.prokc.habeat',
+    iosClientId: '67901106178-814thso2udrbbtt19jttf65qmnc1mjq1.apps.googleusercontent.com',
+  ),
+  googleServerClientId:
+      '67901106178-72qsvearb95acge3vkr0an15e141q4r2.apps.googleusercontent.com',
+);
 
 /// Null until UAT has a Firebase project of its own. Never put production here:
 /// testing must not be able to reach people's records.
@@ -43,5 +55,5 @@ const FirebaseProject? _uat = null;
 final FirebaseProject? firebaseProject = isUat
     ? _uat
     : Platform.isIOS
-    ? _iphone
+    ? iphoneProject
     : _production;

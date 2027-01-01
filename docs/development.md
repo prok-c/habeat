@@ -158,8 +158,7 @@ The same app, with these differences:
 - There is no streak widget.
 - There is no UAT app. TestFlight takes that place, but it is the real app, with real records.
 
-Cloud saving stays off until the iPhone app is registered in Firebase and `_iphone` in
-`lib/account/firebase_config.dart` is filled in.
+Signing in with Apple works only while the Apple provider is on in Firebase Authentication.
 
 No Mac is needed. Each pull request builds the app on GitHub's Macs and opens it on a simulated
 iPhone; the picture is attached to its CI run as `habeat-iphone-picture`. To send what is on
