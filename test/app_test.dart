@@ -374,7 +374,8 @@ void main() {
     expect(task(), containsPair('day', '2027-01-04'));
     expect(find.textContaining('! +'), findsNothing);
 
-    await tap(find.byTooltip('Change Renew passport'));
+    await tap(find.byTooltip('Edit or delete Renew passport'));
+    await tap(find.text('Edit'));
     await tap(find.text('Hard'));
     await tap(find.text('Save'));
     expect(find.text('+20'), findsOne);
@@ -382,7 +383,16 @@ void main() {
     await tap(find.text('Renew passport'));
     expect(task()['doneOn'], '2027-01-04');
     expect(find.text('20/100 XP'), findsOne);
-    expect(find.byTooltip('Change Renew passport'), findsNothing);
+
+    // A done one can be deleted too, and comes back with its XP.
+    await tap(find.byTooltip('Edit or delete Renew passport'));
+    expect(find.text('Takes back its 20 XP'), findsOne);
+    final before = {...task()};
+    await tap(find.text('Delete'));
+    expect(find.text('0/100 XP'), findsOne);
+    await tap(find.text('Undo'));
+    expect(task(), before);
+    expect(find.text('20/100 XP'), findsOne);
 
     // It belongs to the day on which it was done.
     await tap(find.byTooltip('Previous day'));
@@ -393,8 +403,9 @@ void main() {
     expect(task()['doneOn'], isNull);
     expect(find.text('0/100 XP'), findsOne);
 
-    await tap(find.byTooltip('Change Renew passport'));
-    await tap(find.text('Delete'));
+    await tap(find.byTooltip('Edit or delete Renew passport'));
+    await tap(find.text('Edit'));
+    await tap(find.text('Delete quest'));
     expect(store.docs.keys.where((path) => path.startsWith('tasks/')), isEmpty);
     expect(find.text('Renew passport'), findsNothing);
   });
@@ -433,11 +444,13 @@ void main() {
     await open(tester, {
       'tasks/a': {'name': 'Taxes', 'level': 'hard', 'position': 1},
     });
-    await tester.ensureVisible(find.byTooltip('Change Taxes'));
+    await tester.ensureVisible(find.byTooltip('Edit or delete Taxes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Change Taxes'));
+    await tester.tap(find.byTooltip('Edit or delete Taxes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('Add a quest'));
     await tester.tap(find.byTooltip('Add a quest'));
@@ -445,6 +458,98 @@ void main() {
     await tester.tap(find.text('Just once'));
     await tester.pumpAndSettle();
     expect(find.text('Hard'), findsOne);
+  });
+
+  group('a weekly quest', () {
+    final plan = <String, Fields>{
+      'activities/gym': {'name': 'Gym'},
+      'activities/frm': {'name': 'FRM'},
+      'routines/2027-01-01': {
+        'days': {
+          '1': ['gym', 'frm'],
+          '3': ['gym'],
+        },
+      },
+      'routineDays/2027-01-04': {
+        'done': {'gym': true},
+      },
+    };
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Map<dynamic, dynamic> days(_CountingStore store) =>
+        store.docs['routines/2027-01-04']!['days']! as Map;
+
+    testWidgets('can be renamed and moved to other days', (tester) async {
+      final store = await open(tester, plan);
+      await tap(tester, find.byTooltip('Edit or delete Gym'));
+      await tap(tester, find.text('Edit'));
+      await tester.enterText(find.byType(TextField), 'frm');
+      await tap(tester, find.text('Save'));
+      expect(find.text('You already have this quest'), findsOne);
+
+      await tester.enterText(find.byType(TextField), ' Climbing ');
+      await tap(tester, find.text('Save'));
+      expect(store.docs['activities/gym'], {'name': 'Climbing'});
+      expect(find.text('Climbing'), findsOne);
+      // The days are the same, so there is no new plan.
+      expect(store.docs, isNot(contains('routines/2027-01-04')));
+
+      await tap(tester, find.byTooltip('Edit or delete Climbing'));
+      await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Mon'));
+      await tap(tester, find.text('Wed'));
+      expect(find.text('Pick at least one day'), findsOne);
+      await tap(tester, find.text('Thu'));
+      await tap(tester, find.text('Save'));
+      expect(find.text('Climbing is next on Thursday'), findsOne);
+      expect(find.text('Climbing'), findsNothing);
+      expect(days(store)['1'], ['frm']);
+      expect(days(store)['3'], isEmpty);
+      expect(days(store)['4'], ['gym']);
+    });
+
+    testWidgets('can be deleted, keeps its XP and comes back', (tester) async {
+      final store = await open(tester, plan);
+      await tap(tester, find.byTooltip('Edit or delete Gym'));
+      await tap(tester, find.text('Delete'));
+      expect(find.text('Gym'), findsNothing);
+      expect(find.text('Gym deleted'), findsOne);
+      expect(find.text('10/100 XP'), findsOne);
+      expect(days(store)['1'], ['frm']);
+      expect(days(store)['3'], isEmpty);
+      // The days before today keep it.
+      expect(store.docs['routines/2027-01-01'], plan['routines/2027-01-01']);
+
+      // Undo still works from another tab.
+      await tester.tap(find.text('Logs').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(days(store)['1'], ['gym', 'frm']);
+      expect(days(store)['3'], ['gym']);
+    });
+
+    testWidgets('fits a small phone with large text', (tester) async {
+      await open(tester, plan);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byTooltip('Edit or delete Gym'),
+        100,
+      );
+      await tap(tester, find.byTooltip('Edit or delete Gym'));
+      await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Delete quest'));
+      expect(find.text('Gym deleted'), findsOne);
+    });
   });
 
   testWidgets('a log with only a score counts as filled in', (tester) async {

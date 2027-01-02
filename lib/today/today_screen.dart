@@ -15,6 +15,7 @@ import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
 import '../profile/profile_button.dart';
 import '../reminders/remind_me.dart';
+import '../routine/edit_quest.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
@@ -23,6 +24,7 @@ import '../tasks/task_models.dart';
 import '../tasks/task_repository.dart';
 import '../tasks/task_tile.dart';
 import 'add_quest.dart';
+import 'quest_menu.dart';
 import 'tick_tile.dart';
 
 /// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
@@ -38,6 +40,25 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   var _daysAgo = 0;
+
+  /// Takes a quest off the week, and returns how to undo that.
+  VoidCallback _delete(String id) {
+    // The undo may come after this tab is closed.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final repository = ref.read(routineRepositoryProvider);
+    Routine current() => routineOn(
+      container.read(routinesProvider).value ?? const [],
+      container.read(todayProvider),
+    );
+    final before = current();
+    repository.planOn(before, container.read(todayProvider), const {}, id);
+    return () => repository.putBack(
+      current(),
+      container.read(todayProvider),
+      before,
+      id,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,17 +177,33 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     ].join(', '),
                     xp: xpPerActivity,
                     done: doneToday.contains(activity.id),
-                    // On earlier days there is nothing left to time.
-                    action: _daysAgo == 0
-                        ? IconButton(
-                            tooltip: 'Focus on ${activity.name}',
-                            onPressed: () => widget.onFocus(activity.id),
-                            icon: const PixelIcon(
-                              'focus',
-                              color: AppColors.quietText,
-                            ),
-                          )
-                        : null,
+                    // On earlier days there is nothing left to time, and a
+                    // change to the routine only counts from today on.
+                    action: _daysAgo > 0
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Focus on ${activity.name}',
+                                onPressed: () => widget.onFocus(activity.id),
+                                icon: const PixelIcon(
+                                  'focus',
+                                  color: AppColors.quietText,
+                                ),
+                              ),
+                              QuestMenu(
+                                name: activity.name,
+                                editDetail: 'Name, days, reminder',
+                                deleteDetail: 'Past days and XP stay',
+                                editor: (_) => EditQuest(
+                                  activity: activity,
+                                  weekday: day.weekday,
+                                ),
+                                onDelete: () => _delete(activity.id),
+                              ),
+                            ],
+                          ),
                     onChanged: (value) {
                       ref
                           .read(soundsProvider)

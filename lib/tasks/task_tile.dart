@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/pixel.dart';
-import '../core/theme.dart';
 import '../reminders/remind_me.dart';
 import '../sound/sound_effects.dart';
+import '../today/quest_menu.dart';
 import '../today/tick_tile.dart';
 import 'task_form.dart';
 import 'task_models.dart';
@@ -45,16 +44,17 @@ class TaskTile extends ConsumerWidget {
           .play(done ? SoundEffect.tick : SoundEffect.untick);
       ref.read(taskRepositoryProvider).setDoneOn(task.id, done ? day : null);
     },
-    // Deleting a done one would take its XP away.
-    action: task.isDone
-        ? null
-        : IconButton(
-            tooltip: 'Change ${task.name}',
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => TaskForm(existing: task),
-            ),
-            icon: const PixelIcon('edit', color: AppColors.quietText),
-          ),
+    action: QuestMenu(
+      name: task.name,
+      editDetail: task.isDone ? 'Name, XP' : 'Name, XP, reminder',
+      deleteDetail: task.isDone
+          ? 'Takes back its ${task.level.xp} XP'
+          : 'You can undo it',
+      editor: (_) => TaskForm(existing: task),
+      onDelete: () {
+        final tasks = ref.read(taskRepositoryProvider)..delete(task.id);
+        return () => tasks.putBack(task);
+      },
+    ),
   );
 }

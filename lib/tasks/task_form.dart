@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/pixel.dart';
-import '../core/theme.dart';
 import '../core/today.dart';
 import '../reminders/remind_me.dart';
+import '../today/quest_menu.dart';
 import 'task_models.dart';
 import 'task_repository.dart';
 
-/// Makes a task, or changes or deletes [existing].
+/// Makes a task in a window, or changes [existing] in a sheet.
 class TaskForm extends ConsumerStatefulWidget {
   const TaskForm({super.key, this.existing, this.name, this.header});
 
@@ -59,43 +59,44 @@ class _TaskFormState extends ConsumerState<TaskForm> {
   @override
   Widget build(BuildContext context) {
     final existing = widget.existing;
-    return AlertDialog(
-      title: Text(existing == null ? 'Add a quest' : 'Change task'),
-      scrollable: true,
-      content: Form(
-        key: _form,
-        child: SizedBox(
-          // As wide as the window for a weekly quest, to switch without a jump.
-          width: double.maxFinite,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?widget.header,
-              TextFormField(
-                controller: _name,
-                autofocus: existing == null,
-                maxLength: maxTaskLength,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Task'),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter a task' : null,
-                onFieldSubmitted: (_) => _save(),
+    final fields = Form(
+      key: _form,
+      child: SizedBox(
+        // As wide as the window for a weekly quest, to switch without a jump.
+        width: double.maxFinite,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?widget.header,
+            TextFormField(
+              controller: _name,
+              autofocus: existing == null,
+              maxLength: maxTaskLength,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: existing == null ? 'Task' : 'Name',
               ),
-              const SizedBox(height: 12),
-              Row(
-                spacing: 8,
-                children: [
-                  for (final level in TaskLevel.values)
-                    Expanded(
-                      child: PickButton(
-                        level.label,
-                        detail: '+${level.xp} XP',
-                        selected: level == _level,
-                        onTap: () => setState(() => _level = level),
-                      ),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Enter a name' : null,
+              onFieldSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              spacing: 8,
+              children: [
+                for (final level in TaskLevel.values)
+                  Expanded(
+                    child: PickButton(
+                      level.label,
+                      detail: '+${level.xp} XP',
+                      selected: level == _level,
+                      onTap: () => setState(() => _level = level),
                     ),
-                ],
-              ),
+                  ),
+              ],
+            ),
+            // There is nothing left to remind of once it is done.
+            if (!(existing?.isDone ?? false)) ...[
               const SizedBox(height: 8),
               RemindMe(
                 minute: _remindMinute,
@@ -104,36 +105,21 @@ class _TaskFormState extends ConsumerState<TaskForm> {
                 onDay: (day) => setState(() => _day = day),
               ),
             ],
-          ),
-        ),
-      ),
-      actionsAlignment: existing == null
-          ? MainAxisAlignment.end
-          : MainAxisAlignment.spaceBetween,
-      actions: [
-        if (existing != null)
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () {
-              ref.read(taskRepositoryProvider).delete(existing.id);
-              Navigator.pop(context);
-            },
-            child: const Text('Delete'),
-          ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: _save,
-              child: Text(existing == null ? 'Add' : 'Save'),
-            ),
           ],
         ),
+      ),
+    );
+    if (existing != null) return EditSheet(onSave: _save, child: fields);
+    return AlertDialog(
+      title: const Text('Add a quest'),
+      scrollable: true,
+      content: fields,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Add')),
       ],
     );
   }

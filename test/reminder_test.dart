@@ -477,6 +477,35 @@ void main() {
       expect(phone.cards.where((card) => card.day.weekday == 2), isEmpty);
     });
 
+    testWidgets('editing a quest keeps the times of its other days', (
+      tester,
+    ) async {
+      final store = await open(tester);
+      Future<void> edit() async {
+        await tap(tester, find.byTooltip('Edit or delete Gym'));
+        await tap(tester, find.text('Edit'));
+      }
+
+      await edit();
+      await tap(tester, find.byType(Switch));
+      expect(find.text('All its days'), findsNothing);
+      await tap(tester, find.text('Save'));
+      expect(store.docs['activities/gym']!['remindAt'], '09:00');
+
+      await store.merge('activities/gym', {
+        'remindOn': {'2': '18:00'},
+      });
+      await edit();
+      await tap(tester, find.byType(Switch));
+      expect(find.text('All its days'), findsOne);
+      await tap(tester, find.text('Save'));
+      expect(store.docs['activities/gym'], {
+        'name': 'Gym',
+        'remindAt': '09:00',
+        'remindOn': {'1': null, '2': '18:00'},
+      });
+    });
+
     testWidgets('a quest ticked off on a card counts', (tester) async {
       final yesterday = addDays(today, -1);
       final store = await open(
