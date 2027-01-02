@@ -535,6 +535,98 @@ void main() {
       expect(days(store)['3'], ['gym']);
     });
 
+    testWidgets('goes on with its streak when it is added back', (
+      tester,
+    ) async {
+      final store = await open(tester, {
+        ...plan,
+        'routines/2026-12-01': {
+          'days': {
+            '1': ['gym'],
+          },
+        },
+        'routines/2027-01-01': {
+          // Away for a while.
+          'days': {'1': <String>[]},
+        },
+        'routineDays/2026-12-21': {
+          'done': {'gym': true},
+        },
+        'routineDays/2026-12-28': {
+          'done': {'gym': true},
+        },
+      });
+      expect(find.text('Gym'), findsNothing);
+      await tap(tester, find.byTooltip('Add a quest'));
+      await tester.enterText(find.byType(TextField), 'gym');
+      await tap(tester, find.text('Add'));
+      expect(days(store)['1'], ['gym']);
+      expect(find.text('3 in a row'), findsOne);
+    });
+
+    testWidgets('can become a task, and go back', (tester) async {
+      final store = await open(tester, plan);
+      Iterable<Fields> tasks() => [
+        for (final MapEntry(:key, :value) in store.docs.entries)
+          if (key.startsWith('tasks/')) value,
+      ];
+      await tap(tester, find.byTooltip('Edit or delete Gym'));
+      await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Just once'));
+      await tap(tester, find.text('Save'));
+      expect(find.text('Gym is now just once'), findsOne);
+      expect(days(store)['1'], ['frm']);
+      expect(days(store)['3'], isEmpty);
+      // It was ticked and stays so, without counting twice.
+      expect(tasks().single, containsPair('name', 'Gym'));
+      expect(tasks().single, containsPair('doneOn', '2027-01-04'));
+      expect(find.text('10/100 XP'), findsOne);
+
+      await tap(tester, find.text('Undo'));
+      expect(tasks(), isEmpty);
+      expect(days(store)['1'], ['gym', 'frm']);
+      expect(days(store)['3'], ['gym']);
+      expect(find.text('1 of 2'), findsOne);
+      expect(find.text('10/100 XP'), findsOne);
+    });
+
+    testWidgets('can be made from a task', (tester) async {
+      const task = {
+        'name': 'Read',
+        'level': 'hard',
+        'day': '2027-01-04',
+        'remindAt': null,
+        'position': 1,
+        'doneOn': '2027-01-04',
+      };
+      final store = await open(tester, {...plan, 'tasks/a': task});
+      expect(find.text('30/100 XP'), findsOne);
+      await tap(tester, find.byTooltip('Edit or delete Read'));
+      await tap(tester, find.text('Edit'));
+      await tester.enterText(find.byType(TextField), 'Gym');
+      await tap(tester, find.text('Every week'));
+      // The name is kept, and taken.
+      await tap(tester, find.text('Save'));
+      expect(find.text('You already have this quest'), findsOne);
+      await tester.enterText(find.byType(TextField), 'Read');
+      await tap(tester, find.text('Thu'));
+      await tap(tester, find.text('Save'));
+
+      expect(find.text('Read is now every week'), findsOne);
+      expect(store.docs, isNot(contains('tasks/a')));
+      expect(days(store)['1'], hasLength(3));
+      expect(days(store)['4'], hasLength(1));
+      // Still ticked, for what a weekly quest earns.
+      expect(find.text('2 of 3'), findsOne);
+      expect(find.text('20/100 XP'), findsOne);
+
+      await tap(tester, find.text('Undo'));
+      expect(store.docs['tasks/a'], task);
+      expect(days(store)['1'], ['gym', 'frm']);
+      expect(days(store)['4'], isEmpty);
+      expect(find.text('30/100 XP'), findsOne);
+    });
+
     testWidgets('fits a small phone with large text', (tester) async {
       await open(tester, plan);
       tester.view.physicalSize = const Size(320, 568);
@@ -547,6 +639,7 @@ void main() {
       );
       await tap(tester, find.byTooltip('Edit or delete Gym'));
       await tap(tester, find.text('Edit'));
+      await tap(tester, find.text('Just once'));
       await tap(tester, find.text('Delete quest'));
       expect(find.text('Gym deleted'), findsOne);
     });

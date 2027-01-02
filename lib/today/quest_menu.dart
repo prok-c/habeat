@@ -41,16 +41,7 @@ class QuestMenu extends StatelessWidget {
     }
     if (choice != _Choice.delete || !context.mounted) return;
     final undo = onDelete();
-    messenger
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('$name deleted'),
-          persist: false,
-          duration: const Duration(seconds: 7),
-          action: SnackBarAction(label: 'Undo', onPressed: undo),
-        ),
-      );
+    offerUndo(messenger, '$name deleted', undo);
   }
 
   @override
@@ -60,6 +51,22 @@ class QuestMenu extends StatelessWidget {
     icon: const PixelIcon('more', color: AppColors.quietText),
   );
 }
+
+/// Says what was just done to a quest, with a button to undo it.
+void offerUndo(
+  ScaffoldMessengerState messenger,
+  String text,
+  VoidCallback undo,
+) => messenger
+  ..clearSnackBars()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(text),
+      persist: false,
+      duration: const Duration(seconds: 7),
+      action: SnackBarAction(label: 'Undo', onPressed: undo),
+    ),
+  );
 
 enum _Choice { edit, delete }
 

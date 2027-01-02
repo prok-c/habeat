@@ -15,7 +15,6 @@ import '../logs/log_models.dart';
 import '../logs/log_repository.dart';
 import '../profile/profile_button.dart';
 import '../reminders/remind_me.dart';
-import '../routine/edit_quest.dart';
 import '../routine/routine_models.dart';
 import '../routine/routine_repository.dart';
 import '../routine/routine_screen.dart';
@@ -24,7 +23,9 @@ import '../tasks/task_models.dart';
 import '../tasks/task_repository.dart';
 import '../tasks/task_tile.dart';
 import 'add_quest.dart';
+import 'edit_any_quest.dart';
 import 'quest_menu.dart';
+import 'switch_quest.dart';
 import 'tick_tile.dart';
 
 /// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
@@ -40,25 +41,6 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   var _daysAgo = 0;
-
-  /// Takes a quest off the week, and returns how to undo that.
-  VoidCallback _delete(String id) {
-    // The undo may come after this tab is closed.
-    final container = ProviderScope.containerOf(context, listen: false);
-    final repository = ref.read(routineRepositoryProvider);
-    Routine current() => routineOn(
-      container.read(routinesProvider).value ?? const [],
-      container.read(todayProvider),
-    );
-    final before = current();
-    repository.planOn(before, container.read(todayProvider), const {}, id);
-    return () => repository.putBack(
-      current(),
-      container.read(todayProvider),
-      before,
-      id,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,13 +176,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                               ),
                               QuestMenu(
                                 name: activity.name,
-                                editDetail: 'Name, days, reminder',
+                                editDetail: 'Name, how often, reminder',
                                 deleteDetail: 'Past days and XP stay',
-                                editor: (_) => EditQuest(
-                                  activity: activity,
-                                  weekday: day.weekday,
+                                editor: (_) => EditAnyQuest.weekly(activity),
+                                onDelete: () => takeOffWeek(
+                                  ProviderScope.containerOf(
+                                    context,
+                                    listen: false,
+                                  ),
+                                  activity.id,
                                 ),
-                                onDelete: () => _delete(activity.id),
                               ),
                             ],
                           ),

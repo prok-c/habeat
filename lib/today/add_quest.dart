@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/pixel.dart';
 import '../routine/add_activity.dart';
 import '../tasks/task_form.dart';
+import 'how_often.dart';
 
 /// Adds something to do, either to the weekly routine or as a task.
 class AddQuest extends StatefulWidget {
@@ -27,21 +27,9 @@ class _AddQuestState extends State<AddQuest> {
 
   @override
   Widget build(BuildContext context) {
-    final header = Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        spacing: 8,
-        children: [
-          for (final isOnce in const [false, true])
-            Expanded(
-              child: PickButton(
-                isOnce ? 'Just once' : 'Every week',
-                selected: isOnce == _isOnce,
-                onTap: () => setState(() => _isOnce = isOnce),
-              ),
-            ),
-        ],
-      ),
+    final header = HowOften(
+      isOnce: _isOnce,
+      onChanged: (isOnce) => setState(() => _isOnce = isOnce),
     );
     return _isOnce
         ? TaskForm(name: _name, header: header)

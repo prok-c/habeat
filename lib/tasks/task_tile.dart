@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../reminders/remind_me.dart';
 import '../sound/sound_effects.dart';
+import '../today/edit_any_quest.dart';
 import '../today/quest_menu.dart';
 import '../today/tick_tile.dart';
-import 'task_form.dart';
 import 'task_models.dart';
 import 'task_repository.dart';
 
@@ -46,11 +46,13 @@ class TaskTile extends ConsumerWidget {
     },
     action: QuestMenu(
       name: task.name,
-      editDetail: task.isDone ? 'Name, XP' : 'Name, XP, reminder',
+      editDetail: task.isDone
+          ? 'Name, how often, XP'
+          : 'Name, how often, XP, reminder',
       deleteDetail: task.isDone
           ? 'Takes back its ${task.level.xp} XP'
           : 'You can undo it',
-      editor: (_) => TaskForm(existing: task),
+      editor: (_) => EditAnyQuest.once(task),
       onDelete: () {
         final tasks = ref.read(taskRepositoryProvider)..delete(task.id);
         return () => tasks.putBack(task);

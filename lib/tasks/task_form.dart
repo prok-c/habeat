@@ -4,15 +4,25 @@ import 'package:material_ui/material_ui.dart';
 import '../core/pixel.dart';
 import '../core/today.dart';
 import '../reminders/remind_me.dart';
+import '../routine/routine_models.dart';
 import '../today/quest_menu.dart';
+import '../today/switch_quest.dart';
 import 'task_models.dart';
 import 'task_repository.dart';
 
-/// Makes a task in a window, or changes [existing] in a sheet.
+/// Makes a task in a window, or in a sheet changes [existing] or makes the
+/// [weekly] quest into a task.
 class TaskForm extends ConsumerStatefulWidget {
-  const TaskForm({super.key, this.existing, this.name, this.header});
+  const TaskForm({
+    super.key,
+    this.existing,
+    this.weekly,
+    this.name,
+    this.header,
+  });
 
   final Task? existing;
+  final Activity? weekly;
 
   /// Holds the text when it has to outlive this window.
   final TextEditingController? name;
@@ -31,7 +41,9 @@ class _TaskFormState extends ConsumerState<TaskForm> {
   late var _level = widget.existing?.level ?? TaskLevel.medium;
   late DateTime _day =
       DateTime.tryParse(widget.existing?.day ?? '') ?? ref.read(todayProvider);
-  late var _remindMinute = widget.existing?.remindMinute;
+  late var _remindMinute =
+      widget.existing?.remindMinute ??
+      widget.weekly?.remindMinuteOn(_day.weekday);
 
   @override
   void dispose() {
@@ -50,6 +62,16 @@ class _TaskFormState extends ConsumerState<TaskForm> {
     );
     if (widget.existing case final task?) {
       tasks.change(task.id, plan);
+    } else if (widget.weekly case final activity?) {
+      offerUndo(
+        ScaffoldMessenger.of(context),
+        '${plan.name} is now just once',
+        makeOnce(
+          ProviderScope.containerOf(context, listen: false),
+          activity,
+          plan,
+        ),
+      );
     } else {
       tasks.create(plan);
     }
@@ -59,6 +81,7 @@ class _TaskFormState extends ConsumerState<TaskForm> {
   @override
   Widget build(BuildContext context) {
     final existing = widget.existing;
+    final isNew = existing == null && widget.weekly == null;
     final fields = Form(
       key: _form,
       child: SizedBox(
@@ -70,12 +93,10 @@ class _TaskFormState extends ConsumerState<TaskForm> {
             ?widget.header,
             TextFormField(
               controller: _name,
-              autofocus: existing == null,
+              autofocus: isNew,
               maxLength: maxTaskLength,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: existing == null ? 'Task' : 'Name',
-              ),
+              decoration: InputDecoration(labelText: isNew ? 'Task' : 'Name'),
               validator: (value) =>
                   (value ?? '').trim().isEmpty ? 'Enter a name' : null,
               onFieldSubmitted: (_) => _save(),
@@ -109,7 +130,7 @@ class _TaskFormState extends ConsumerState<TaskForm> {
         ),
       ),
     );
-    if (existing != null) return EditSheet(onSave: _save, child: fields);
+    if (!isNew) return EditSheet(onSave: _save, child: fields);
     return AlertDialog(
       title: const Text('Add a quest'),
       scrollable: true,
