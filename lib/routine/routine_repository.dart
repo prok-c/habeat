@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/dates.dart';
@@ -41,6 +43,9 @@ class RoutineRepository {
     return id;
   }
 
+  Future<void> rename(String id, String name) =>
+      _store.merge('activities/$id', {'name': name});
+
   /// Reminds of [activity] at [minute], or never when that is null. With
   /// [onlyOn] just on those weekdays, and otherwise on every day it is planned.
   Future<void> remind(Activity activity, int? minute, {Set<int>? onlyOn}) {
@@ -72,6 +77,35 @@ class RoutineRepository {
     (day) =>
         {...current.on(day), if (weekdays.contains(day)) activityId}.toList(),
   );
+
+  /// Plans an activity on [weekdays] and no others, from [today] on. Without
+  /// any it leaves the routine, and its past days stay.
+  Future<void> planOn(
+    Routine current,
+    DateTime today,
+    Set<int> weekdays,
+    String activityId,
+  ) => _setDays(
+    today,
+    (day) => weekdays.contains(day)
+        ? {...current.on(day), activityId}.toList()
+        : current.on(day).where((id) => id != activityId).toList(),
+  );
+
+  /// Puts an activity back where it was in [before].
+  Future<void> putBack(
+    Routine current,
+    DateTime today,
+    Routine before,
+    String activityId,
+  ) => _setDays(today, (day) {
+    final ids = [...current.on(day)];
+    final place = before.on(day).indexOf(activityId);
+    if (place >= 0 && !ids.contains(activityId)) {
+      ids.insert(min(place, ids.length), activityId);
+    }
+    return ids;
+  });
 
   Future<void> _setDays(DateTime today, List<String> Function(int) on) =>
       _store.merge('routines/${dateKey(today)}', {

@@ -23,6 +23,9 @@ import '../tasks/task_models.dart';
 import '../tasks/task_repository.dart';
 import '../tasks/task_tile.dart';
 import 'add_quest.dart';
+import 'edit_any_quest.dart';
+import 'quest_menu.dart';
+import 'switch_quest.dart';
 import 'tick_tile.dart';
 
 /// The Routine tab. It opens on today's part of the weekly routine. The arrows reach earlier days, to fill in what was missed.
@@ -156,17 +159,36 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     ].join(', '),
                     xp: xpPerActivity,
                     done: doneToday.contains(activity.id),
-                    // On earlier days there is nothing left to time.
-                    action: _daysAgo == 0
-                        ? IconButton(
-                            tooltip: 'Focus on ${activity.name}',
-                            onPressed: () => widget.onFocus(activity.id),
-                            icon: const PixelIcon(
-                              'focus',
-                              color: AppColors.quietText,
-                            ),
-                          )
-                        : null,
+                    // On earlier days there is nothing left to time, and a
+                    // change to the routine only counts from today on.
+                    action: _daysAgo > 0
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Focus on ${activity.name}',
+                                onPressed: () => widget.onFocus(activity.id),
+                                icon: const PixelIcon(
+                                  'focus',
+                                  color: AppColors.quietText,
+                                ),
+                              ),
+                              QuestMenu(
+                                name: activity.name,
+                                editDetail: 'Name, how often, reminder',
+                                deleteDetail: 'Past days and XP stay',
+                                editor: (_) => EditAnyQuest.weekly(activity),
+                                onDelete: () => takeOffWeek(
+                                  ProviderScope.containerOf(
+                                    context,
+                                    listen: false,
+                                  ),
+                                  activity.id,
+                                ),
+                              ),
+                            ],
+                          ),
                     onChanged: (value) {
                       ref
                           .read(soundsProvider)

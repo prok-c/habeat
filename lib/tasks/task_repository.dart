@@ -47,6 +47,16 @@ class TaskRepository {
       _store.merge('tasks/$id', {'doneOn': day == null ? null : dateKey(day)});
 
   Future<void> delete(String id) => _store.delete('tasks/$id');
+
+  /// Brings back a deleted task as it was.
+  Future<void> putBack(Task task) => _store.merge('tasks/${task.id}', {
+    'name': task.name,
+    'level': task.level.name,
+    'day': task.day,
+    'remindAt': task.remindMinute == null ? null : timeKey(task.remindMinute!),
+    'position': task.position,
+    'doneOn': task.doneOn,
+  });
 }
 
 final taskRepositoryProvider = Provider(
